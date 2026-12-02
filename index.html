@@ -368,14 +368,14 @@ function ensureWar(){if(S&&!S.war)S.war={own:false,up:[],st:{mie:10,kopi:10,telu
 const wHas=k=>S.war.up.includes(k),wCap=()=>wHas('gudang')?60:30,wItems=()=>WITEMS.filter(i=>!i.req||wHas(i.req));
 function warTick(){ensureWar();const W=S.war;if(!W.own)return;if(W.auto)autoOrder();if(W.ord&&S.min>=W.ord.eta&&!W.ord.go){W.ord.go=true;DELIV={veh:W.ord.veh}}if(W.ord&&W.ord.go&&S.min>=W.ord.eta+40)wDeliver();const h=S.min/60;
  W.q.forEach(c=>c.pat-=10);const gone=W.q.filter(c=>c.pat<=0);if(gone.length){toast(gone[0].n+' pergi, kelamaan nunggu');W.q=W.q.filter(c=>c.pat>0)}
- if(wHas('penjaga')&&W.q.length)wServe(W.q[0].id,true);
+ if(wHas('penjaga')&&W.q.length){let k=0;for(const c of W.q.slice()){if(wServe(c.id,true)&&++k>=2)break}}
  if(h>=6&&h<22&&W.q.length<3){const p=.22*(1+(wHas('etalase')?.15:0)+(wHas('spanduk')?.3:0)+(wHas('kursi')?.15:0));
   if(Math.random()<p){const its=wItems();let tot=0;const ws=its.map(i=>{const w=i.w*(i.k==='kopi'&&wHas('kursi')?2:1);tot+=w;return w});let r=Math.random()*tot,it=its[0];
    for(let j=0;j<its.length;j++){r-=ws[j];if(r<=0){it=its[j];break}}
    let ti,nm=pick(WARGA);if(Math.random()<.45){const cand=S.doors.map((d,i)=>{if(!d.t)return-1;const a=actOf(d.t,S.min/60);return(!a.gone&&a.k!=='sleep'&&!a.walk&&!W.q.some(c=>c.ti===i))?i:-1}).filter(i=>i>=0);if(cand.length){ti=pick(cand);nm=S.doors[ti].t.n}}
    W.q.push({id:++W.seq,n:nm,ti,k:it.k,q:it.s>10000?1:1+Math.floor(Math.random()*3),pat:60+(wHas('kursi')?20:0),mx:60+(wHas('kursi')?20:0)})}}}
 function wServe(id,auto){const W=S.war,c=W.q.find(x=>x.id===id);if(!c)return false;if(UTL()&&(c.k==='mie'||c.k==='kopi')){ensureUt();if(S.ut.gas<=0){if(!auto)toast('Gas warung habis! Ganti tabung lewat HP → Tagihan');return false}S.ut.gas-=1}const it=WITEMS.find(i=>i.k===c.k);W.q=W.q.filter(x=>x!==c);
- if((W.st[c.k]||0)<c.q){toast(auto?'Penjaga: stok '+it.n.toLowerCase()+' habis!':c.n+': "Yah, '+it.n.toLowerCase()+' habis ya?"');return false}
+ if((W.st[c.k]||0)<c.q){W._tt=W._tt||{};if(auto&&S.day*1440+S.min-(W._tt[c.k]||-999)<120)return false;W._tt[c.k]=S.day*1440+S.min;toast(auto?'Penjaga: stok '+it.n.toLowerCase()+' habis!':c.n+': "Yah, '+it.n.toLowerCase()+' habis ya?"');return false}
  W.st[c.k]-=c.q;dTrack('serve');if(c.ti!==undefined&&S.doors[c.ti]&&S.doors[c.ti].t)S.doors[c.ti].t.puas=Math.min(100,S.doors[c.ti].t.puas+1);const v=it.s*c.q;S.money+=v;S.earn+=v;W.earn+=v;W.today+=v;if(!auto)toast(c.n+' beli '+it.n.toLowerCase()+' ×'+c.q+': +'+fmt(v));return true}
 Object.assign(A,{
  warung:()=>open(warungSheet),
@@ -867,9 +867,9 @@ function spLight(dl){const k=.55+.45*dl;SPMATS.forEach(M=>M.color.setRGB(k,k*.98
 /* bayangan bulat */
 const BLOBM=new T3.MeshBasicMaterial({color:'#000',transparent:true,opacity:.22,depthWrite:false});const BLOBG=new T3.CircleGeometry(.36,20);BLOBG.rotateX(-Math.PI/2);
 function swapOut(G,sp,IN,hideL){G.children.forEach(c=>{if(c===sp){c.visible=!IN;return}if(c.material&&c.material.visible===false)return;c.visible=IN&&!(hideL&&hideL.includes(c))})}
-function warSwap(IN){const W=S.war;if(!W||!W.own){if(war.sp)war.sp.visible=false;return}const n=W.up.length,lv=n>=5?4:n>=3?3:n>=1?2:1,k='war'+lv;
- if(!war.sp||war.sp.parent!==war.g||war.spk!==k){if(war.sp&&war.sp.parent)war.sp.parent.remove(war.sp);war.sp=spr(k,{w:lv>=3?4.6:4,z:.3,bias:1.4});war.spk=k;war.g.add(war.sp)}
- war.g.children.forEach(c=>{if(c===war.sp){c.visible=!IN;return}if(c===war.hit)return;c.visible=IN&&c!==war.roof})}
+function warSwap(IN){const W=S.war;if(!W||!W.own){if(war.sp)war.sp.visible=false;return}const n=W.up.length,lv=n>=5?4:n>=3?3:n>=1?2:1,big=lv>=3,k=big?(IN?'war3':'war4'):'war'+lv;
+ if(!war.sp||war.sp.parent!==war.g||war.spk!==k){if(war.sp&&war.sp.parent)war.sp.parent.remove(war.sp);war.sp=spr(k,{w:big?4.6:4,z:.3,bias:big&&IN?.25:1.4});war.spk=k;war.g.add(war.sp)}
+ war.g.children.forEach(c=>{if(c===war.sp){c.visible=big||!IN;return}if(c===war.hit)return;c.visible=!big&&IN&&c!==war.roof})}
 function blob(g,r){const b=new T3.Mesh(BLOBG,BLOBM);b.position.y=.025;b.scale.setScalar(r||1);b.renderOrder=0;g.add(b);return b}
 /* pilih gambar orang */
 const SPF=['mahasiswi','ibu','perawat','nenek','tsayur'],SPM=['kreator','pabrik','ojol','guru','kakek','kurir','pakrt'];
@@ -1011,11 +1011,11 @@ function warUpdate(t,dt,h,night){ensureWar();const W=S.war;if(war.roof)war.roof.
  const key=JSON.stringify([W.own,W.up,WITEMS.map(i=>Math.ceil((W.st[i.k]||0)/4))]);if(key!==war.key)buildWarung();
  const open=W.own&&h>=6&&h<22;war.pl.intensity=open&&night?1.3:0;war.lights.forEach(m=>m.emissiveIntensity=night?1.4:.15);
  if(!W.own)place(ov('wb','<span>Bangun warung</span>','say wbuild'),WX,1.6,WZ+1).dataset.war=1;else ovHide('wb');
- if(W.own&&wHas('penjaga')){if(!war.pj){war.pj=makeChar(lookOf({n:'Mbak Sri',c:'#e07a9a'}));scene.add(war.pj.g)}if(S.view==='in')war.pj.g.position.set(WX+.2,0,WZ+.45);else war.pj.g.position.set(WX-1.75,0,WZ+1.75);war.pj.g.rotation.y=.3;war.pj.g.visible=open;pose(war.pj,W.q.length?'point':'phone',t+2)}
- else if(war.pj){scene.remove(war.pj.g);war.pj=null}
+ if(W.own&&wHas('penjaga')){if(!war.pj){war.pj=makeChar(lookOf({n:'Mbak Sri',c:'#e07a9a'}));scene.add(war.pj.g)}const bg=W.up.length>=3;if(S.view==='in'&&!bg)war.pj.g.position.set(WX+.2,0,WZ+.45);else if(S.view==='in')war.pj.g.position.set(WX+.15,0,WZ+.45);else war.pj.g.position.set(WX+1.25,0,WZ+1.95);war.pj.g.rotation.y=W.q.length?-Math.PI/2:.3;war.pj.g.visible=open;pose(war.pj,W.q.length?'point':'phone',t+2);if(open&&!AKT&&!ROOM){const e=place(ov('pjn','<span style="font-size:11px;padding:2px 7px">🏪 Mbak Sri</span>','say'),war.pj.g.position.x,1.7,war.pj.g.position.z);e.style.pointerEvents='none'}else ovHide('pjn')}
+ else if(war.pj){scene.remove(war.pj.g);war.pj=null;ovHide('pjn')}
  const ids=new Set(W.q.map(c=>c.id));
  W.q.forEach((c,idx)=>{let o=war.cust[c.id];if(!o){const tt=c.ti!==undefined&&S.doors[c.ti]&&S.doors[c.ti].t;o=war.cust[c.id]={c:makeChar(tt?lookOf(tt):lookOf({n:c.n,c:PCOL[c.id%7]})),leave:false,ti:tt?c.ti:undefined};if(tt)o.c.g.position.set(doorX(c.ti)+.3,0,PZ+.4);else o.c.g.position.set(15,0,WZ+2.9);scene.add(o.c.g)}
-  const tp=new T3.Vector3(WX-.75+idx*.8,0,WZ+1.75),d=tp.clone().sub(o.c.g.position);d.y=0;const ds=d.length();
+  const tp=new T3.Vector3((wHas('penjaga')?WX+.3:WX+.6)-idx*.8,0,WZ+1.85),d=tp.clone().sub(o.c.g.position);d.y=0;const ds=d.length();
   if(ds>.05){o.c.g.position.addScaledVector(d.normalize(),Math.min(ds,2*dt));o.c.g.rotation.y=Math.atan2(d.x,d.z);pose(o.c,'walk',t+c.id)}else{o.c.g.rotation.y=Math.PI;pose(o.c,'stand',t+c.id)}
   const it=WITEMS.find(i=>i.k===c.k),pc=Math.max(0,c.pat/(c.mx||60))*100;
   const e=place(ov('c'+c.id,`<span>${it.n} ×${c.q}<i style="width:${pc.toFixed(0)}%;background:${pc>50?'#3fb950':pc>25?'#f0a020':'#d9534f'}"></i></span>`,'say cust'),o.c.g.position.x,1.85,o.c.g.position.z);e.dataset.cust=c.id});
@@ -1137,7 +1137,7 @@ function buildRuko(){ensureBiz();const g=ruko.g;while(g.children.length)g.remove
  ruko.key=JSON.stringify(S.biz)}
 function buildPerumahan(){const G=new T3.Group();scene.add(G);
  const row=(xs,z)=>xs.forEach((x,i)=>G.add(spr(i%2?'kontrakan2':'rumah',{w:4.3,x,z,bias:1.2})));
- row([-17.5,-22.5,-27.5],-15);row([33.5,38.5,43.5],-15);row([-12.5,-17.5,-22.5],-32);G.add(spr('villa',{w:4.6,x:39,z:-32,bias:1.2}));G.add(spr('rumahdir',{w:4.6,x:44.5,z:-32,bias:1.2}));G.add(spr('apartemen',{w:4,x:49,z:-15,bias:1.6}));G.add(spr('kosx',{w:4.4,x:-32.5,z:-15,bias:1.4}));
+ row([-15.5,-20.5,-25.5],-15);row([33.5,38.5,43.5],-15);row([-12.5,-17.5,-22.5],-41);G.add(spr('villa',{w:4.6,x:39,z:-32,bias:1.2}));G.add(spr('rumahdir',{w:4.6,x:44.5,z:-32,bias:1.2}));G.add(spr('apartemen',{w:4,x:49,z:-15,bias:1.6}));G.add(spr('kosx',{w:4.4,x:-30.4,z:-15,bias:1.4}));
  const tr=(x,z)=>{cyl(.14,.18,1.6,'#7a5536',x,.8,z,G);sph(1.05,'#5fa25a',x,2.2,z,G);sph(.75,'#73b86a',x+.6,1.8,z+.3,G)};
  for(let x=-24;x<=44;x+=6)if(Math.abs(x-13)>2)tr(x,-7.2);for(let x=-20;x<=44;x+=6)if(Math.abs(x-13)>2&&Math.abs(x)>8)tr(x,-23.6);outline(G,.3)}
 function buildSeberang(){buildPerumahan();const pm=new T3.MeshStandardMaterial({color:'#cfc6b4',roughness:.95}),lm=new T3.MeshBasicMaterial({color:'#f6f1e4'});
