@@ -645,14 +645,16 @@ function outline(root,minR){const L=[];root.traverse(m=>{if(m.isInstancedMesh||!
 function setCut(cut,hide,IN){(hide||[]).forEach(m=>m.visible=!IN);(cut||[]).forEach(m=>{if(m.userData.h0===undefined){m.userData.h0=m.scale.y;m.userData.y0=m.position.y}const k=IN?.17:1;m.scale.y=m.userData.h0*k;m.position.y=m.userData.y0*k})}
 const rx=i=>(i-1)*RW;
 const renderer=new T3.WebGLRenderer({canvas:$('#cv'),antialias:true});
-renderer.setPixelRatio(Math.min(2,devicePixelRatio||1));
+renderer.setPixelRatio(Math.min(innerWidth<900?1.75:2,devicePixelRatio||1));
+{const cv=$('#cv');let lostT=null;cv.addEventListener('webglcontextlost',e=>{e.preventDefault();try{save()}catch(_){}lostT=setTimeout(()=>location.reload(),2500)},false);cv.addEventListener('webglcontextrestored',()=>{if(lostT){clearTimeout(lostT);lostT=null}location.reload()},false);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){try{save()}catch(_){}}else{try{const gl=renderer.getContext();if(gl&&gl.isContextLost&&gl.isContextLost())location.reload()}catch(_){}}})}
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T3.PCFSoftShadowMap;
 const scene=new T3.Scene();scene.fog=new T3.Fog('#8fd0ee',75,150);
 const cam=new T3.OrthographicCamera(-10,10,5,-5,1,400);
 cam.position.set(6.24,13.26,62.4);cam.lookAt(0,1.5,0);
 const hemi=new T3.HemisphereLight('#d8ecff','#8a7458',.55);scene.add(hemi);
 const sun=new T3.DirectionalLight('#fff1d6',.75);sun.position.set(9,16,12);sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-14,right:14,top:12,bottom:-8,near:1,far:60});sun.shadow.bias=-.0006;scene.add(sun);
+sun.shadow.mapSize.set(innerWidth<900?1024:2048,innerWidth<900?1024:2048);Object.assign(sun.shadow.camera,{left:-14,right:14,top:12,bottom:-8,near:1,far:60});sun.shadow.bias=-.0006;scene.add(sun);
 const amb=new T3.AmbientLight('#ffffff',.18);scene.add(amb);
 const MC={};
 const mat=(c,o)=>{const k=c+(o?JSON.stringify(o):'');return MC[k]||(MC[k]=new T3.MeshStandardMaterial(Object.assign({color:c,roughness:.82,metalness:0},o||{})))};
@@ -1360,7 +1362,7 @@ function dmgUpdate(t,IN){S.doors.forEach((d,i)=>{const R=rooms[i];if(!R)return;c
 /* ===== KEJADIAN KAMPUNG ===== */
 const EV={a:null,amb:null},EVG=new T3.Group();scene.add(EVG);
 function evSpr(k,o){const m=spr(k,o);const g=new T3.Group();g.add(m);g.userData.m=m;EVG.add(g);return g}
-function evClear(){while(EVG.children.length)EVG.remove(EVG.children[0]);ovHide('evb');ovHide('evs')}
+function evClear(){while(EVG.children.length){const c=EVG.children[0];EVG.remove(c);c.traverse(o=>{o.parent=null})}ovHide('evb');ovHide('evs')}
 function siren(){if(!SND.ctx||SND.ctx.state!=='running'||SND.mode===2)return;const t=SND.ctx.currentTime;for(let i=0;i<4;i++){osc('square',720,t+i*.7,.34,.045,SND.sfx,980);osc('square',980,t+i*.7+.35,.34,.045,SND.sfx,720)}}
 function crackle(){if(!SND.ctx||SND.ctx.state!=='running'||SND.mode===2)return;const t=SND.ctx.currentTime;for(let i=0;i<6;i++)nz(t+i*.12+Math.random()*.1,.08,.12,1800,900,SND.amb,2)}
 /* bangunan layanan umum */
@@ -1722,7 +1724,9 @@ function charFor(t){if(!t)return null;const L=lookOf(t);return makeChar(L)}
 
 /* update tiap frame */
 let lastT=performance.now()/1000,vIn=0;
-function frame(){const t=performance.now()/1000,dt=Math.min(.1,t-lastT);lastT=t;SND.h=S.min/60;wxUpdate(t,dt);ensureWorld3D();if(camGoal!==null||camGoalZ!==null){const kk=Math.min(1,(dt+.016)*3);if(camGoal!==null){camOff+=(camGoal-camOff)*kk;if(Math.abs(camGoal-camOff)<.05){camOff=camGoal;camGoal=null}}if(camGoalZ!==null){camZ+=(camGoalZ-camZ)*kk;if(Math.abs(camGoalZ-camZ)<.05){camZ=camGoalZ;camGoalZ=null}}applyCam()}const h=(S.min+(paused?0:Math.min(1,(performance.now()-lastTickAt)/1600))*10)/60,IN=S.view!=='out';blockG.forEach((g,b)=>{if(g.userData.mode!==IN){g.userData.mode=IN;setCut(g.userData.cut,g.userData.hide,IN)}g.userData.cctv.visible=!!S.blocks[b].cctv&&!IN});rooms.forEach(R=>{if(R.mode!==IN){R.mode=IN;setCut(R.cutW,R.hideR,IN)}});MQ=null;for(const b in MCKO){const M=MCKO[b];if(M.mode!==IN){M.mode=IN;setCut(M.cut,M.hide,IN)}M.occ=[0,0];if(!M.sp){M.sp=spr('mck2',{w:3.4,z:.1,bias:1.2});M.g.add(M.sp)}swapOut(M.g,M.sp,IN,M.hide)}if(kan.cut&&kan.mode!==IN){kan.mode=IN;setCut(kan.cut,kan.hide,IN)}if(S.fac.kantor&&kan.cut){if(!kan.sp||kan.sp.parent!==kan.g){kan.sp=spr('rumahjur',{w:4.8,z:.4,bias:1.6});kan.g.add(kan.sp)}swapOut(kan.g,kan.sp,IN,kan.hide)}warSwap(IN);sun.position.set(9+camOff,16,12+camZ);sun.target.position.set(camOff,0,camZ);
+function frame(){requestAnimationFrame(frame);try{frameBody()}catch(e){frameErr(e)}}
+let ERRN=0;function frameErr(e){ERRN++;console.error(e);try{save()}catch(_){}if(ERRN===1||ERRN%300===0){let b=document.getElementById('errbar');if(!b){b=document.createElement('div');b.id='errbar';b.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 96px);z-index:99;background:#7a1f1f;color:#fff;font:12px system-ui;padding:8px 10px;border-radius:10px;opacity:.92';b.onclick=()=>b.remove();document.body.appendChild(b)}b.textContent='⚠️ Error game (screenshot & kirim ke Claude, ketuk untuk tutup): '+(e&&e.message||e)+' @ '+((e&&e.stack||'').split('\n')[1]||'').trim().slice(0,90);try{renderer.render(scene,cam)}catch(_){}}}
+function frameBody(){const t=performance.now()/1000,dt=Math.min(.1,t-lastT);lastT=t;SND.h=S.min/60;wxUpdate(t,dt);ensureWorld3D();if(camGoal!==null||camGoalZ!==null){const kk=Math.min(1,(dt+.016)*3);if(camGoal!==null){camOff+=(camGoal-camOff)*kk;if(Math.abs(camGoal-camOff)<.05){camOff=camGoal;camGoal=null}}if(camGoalZ!==null){camZ+=(camGoalZ-camZ)*kk;if(Math.abs(camGoalZ-camZ)<.05){camZ=camGoalZ;camGoalZ=null}}applyCam()}const h=(S.min+(paused?0:Math.min(1,(performance.now()-lastTickAt)/1600))*10)/60,IN=S.view!=='out';blockG.forEach((g,b)=>{if(g.userData.mode!==IN){g.userData.mode=IN;setCut(g.userData.cut,g.userData.hide,IN)}g.userData.cctv.visible=!!S.blocks[b].cctv&&!IN});rooms.forEach(R=>{if(R.mode!==IN){R.mode=IN;setCut(R.cutW,R.hideR,IN)}});MQ=null;for(const b in MCKO){const M=MCKO[b];if(M.mode!==IN){M.mode=IN;setCut(M.cut,M.hide,IN)}M.occ=[0,0];if(!M.sp){M.sp=spr('mck2',{w:3.4,z:.1,bias:1.2});M.g.add(M.sp)}swapOut(M.g,M.sp,IN,M.hide)}if(kan.cut&&kan.mode!==IN){kan.mode=IN;setCut(kan.cut,kan.hide,IN)}if(S.fac.kantor&&kan.cut){if(!kan.sp||kan.sp.parent!==kan.g){kan.sp=spr('rumahjur',{w:4.8,z:.4,bias:1.6});kan.g.add(kan.sp)}swapOut(kan.g,kan.sp,IN,kan.hide)}warSwap(IN);sun.position.set(9+camOff,16,12+camZ);sun.target.position.set(camOff,0,camZ);
  const dl=h<5?0:h<7?(h-5)/2:h<17?1:h<19?1-(h-17)/2:0,dusk=h>=16.5&&h<19.5?Math.sin((h-16.5)/3*Math.PI):0;
  const sky=new T3.Color('#0f1d3d').lerp(new T3.Color('#8fd0ee'),dl).lerp(new T3.Color('#f3a868'),dusk*.45).lerp(new T3.Color('#5f6b78').multiplyScalar(.4+.6*dl),RV*.75);if(flashT>0)sky.lerp(new T3.Color('#ffffff'),.5);
  renderer.setClearColor(sky);scene.fog.color.copy(sky);sun.intensity=(.08+.56*dl)*(1-.6*RV);sun.color.set(dusk>.3?'#ffc890':'#fff1d6');hemi.intensity=(.22+.27*dl)*(1-.28*RV)+(flashT>0?1.4:0);amb.intensity=.06+.04*dl;if(IN){hemi.intensity=Math.max(hemi.intensity,.5);amb.intensity=Math.max(amb.intensity,.2)}spLight(IN?Math.max(dl,.7):dl);
@@ -1777,7 +1781,7 @@ const pw=PAYW.find(p=>p.i===i);if(pw){const ag=t-pw.t0;if(ag>9){PAYW.splice(PAYW
   place(ov('v','<span>Cari kontrakan?</span>','say'),vChar.g.position.x,1.75,vChar.g.position.z).dataset.pros=1}
  else{if(vChar){scene.remove(vChar.g);vChar=null}ovHide('v')}
  for(const b in MCKO){const M=MCKO[b];M.drops.forEach((d,s)=>{d.visible=!!M.occ[s];if(d.visible)d.children.forEach((q,j)=>{q.position.y=1.85-((t*1.6+j*.13)%1)*1.0})})}
- secUpdate(t,dt,h,night);bizUpdate(t,h);evUpdate(t,dt);kuliUpdate(t);aktUpdate(t,dt,h);bolaUpdate(t,dt,h);folUpdate(dt);{const hideV=!!ROOM;TRF.forEach(v=>v.g.visible=!hideV);if(DV&&DV.g)DV.g.visible=!hideV||DV.g.visible&&false}dmgUpdate(t,IN);if(ROOM)roomBar();baksoUpdate(t,dt,h);trafficUpdate(t,dt,h);petsUpdate(t,dt,h);warUpdate(t,dt,h,night);locUpdate(t,dt,h,night);jUpdate(t,dt,h);talkUpdate(t);lightPool();const _pv=ROOM?povPre():aktPre();bbUpdate();if(_pv)renderer.setClearColor(ROOM?'#2a2018':AKT.bg);renderer.render(scene,cam);povPost(_pv);requestAnimationFrame(frame)}
+ secUpdate(t,dt,h,night);bizUpdate(t,h);evUpdate(t,dt);kuliUpdate(t);aktUpdate(t,dt,h);bolaUpdate(t,dt,h);folUpdate(dt);{const hideV=!!ROOM;TRF.forEach(v=>v.g.visible=!hideV);if(DV&&DV.g)DV.g.visible=!hideV||DV.g.visible&&false}dmgUpdate(t,IN);if(ROOM)roomBar();baksoUpdate(t,dt,h);trafficUpdate(t,dt,h);petsUpdate(t,dt,h);warUpdate(t,dt,h,night);locUpdate(t,dt,h,night);jUpdate(t,dt,h);talkUpdate(t);lightPool();const _pv=ROOM?povPre():aktPre();bbUpdate();if(_pv)renderer.setClearColor(ROOM?'#2a2018':AKT.bg);renderer.render(scene,cam);povPost(_pv)}
 function lightPool(){const c=[];rooms.forEach((R,i)=>{if(R.pl.intensity>0)c.push([R.pl,doorX(i),HT-.55,.3])});[kan.pl,war.pl,streetLight].forEach(l=>{if(l.intensity>0)c.push([l,l.position.x,l.position.y,l.position.z])});
  c.sort((a,b)=>Math.abs(a[1]-camOff)-Math.abs(b[1]-camOff));LPOOL.forEach((L,k)=>{const e=c[k];if(e){L.position.set(e[1],e[2],e[3]);L.intensity=e[0].intensity;L.color.copy(e[0].color);L.distance=e[0].distance}else L.intensity=0})}
 function resize(){const w=innerWidth,h=innerHeight,a=w/h,W=a<1?11:16,H=8.6;$('#rot').hidden=a>=1;let hw,hh;if(a>W/H){hh=H/2;hw=hh*a}else{hw=W/2;hh=hw/a}
@@ -1797,7 +1801,7 @@ function render(){ensureWar();ensureWorld();ensureDaily();achCheck();moneyPop();
  $('#stars').innerHTML='★'.repeat(r)+'<i>'+'★'.repeat(5-r)+'</i>';$('#en').style.width=S.en+'%';$('#enTxt').textContent='Energi '+S.en+'%';
  $('#lvl').textContent=S.lvl;const g=LV[S.lvl];$('#tasks').textContent=g?Object.keys(g).filter(k=>S.cnt[k]>=g[k]).length+'/4 tugas':'Level maks';
  $('#money').textContent=fmt(S.money);$('#viewTxt').textContent=S.view!=='out'?'Lihat luar':'Lihat dalam'}
-S=load()||fresh();ensureWar();ensureWorld();resize();applyCam();if(!S.panHint){S.panHint=1;setTimeout(()=>toast('Geser layar ke kanan untuk melihat lahan warung'),5000)}render();$('#load').remove();buildLocations();spriteLocations();placeSites();buildRoads();buildSeberang();buildPublic();buildBola();requestAnimationFrame(frame);ensureDaily();misiDot();$('#dlg').addEventListener('click',dTap);const startFlow=()=>{if(!S.nick)onboarding();else welcomeBack()};if(window.__introOn){paused=true;addEventListener('introdone',()=>{paused=false;startFlow()})}else startFlow();
+S=load()||fresh();ensureWar();ensureWorld();resize();applyCam();if(!S.panHint){S.panHint=1;setTimeout(()=>toast('Geser layar ke kanan untuk melihat lahan warung'),5000)}render();$('#load').remove();[buildLocations,spriteLocations,placeSites,buildRoads,buildSeberang,buildPublic,buildBola].forEach(f=>{try{f()}catch(e){frameErr(e)}});requestAnimationFrame(frame);ensureDaily();misiDot();$('#dlg').addEventListener('click',dTap);const startFlow=()=>{if(!S.nick)onboarding();else welcomeBack()};if(window.__introOn){paused=true;addEventListener('introdone',()=>{paused=false;startFlow()})}else startFlow();
 
 }
 </script>
