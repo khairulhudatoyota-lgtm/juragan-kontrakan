@@ -377,7 +377,7 @@ const WARGA=['Bu RT','Pak Somad','Mpok Ijah','Bang Jali','Teh Imas','Mas Tono','
 const WBUILD=600e3;
 function ensureWar(){if(S&&!S.war)S.war={own:false,up:[],st:{mie:10,kopi:10,telur:10,beras:0,es:0,gas:0},q:[],earn:0,today:0,seq:0}}
 const wHas=k=>S.war.up.includes(k),wCap=()=>wHas('gudang')?60:30,wItems=()=>WITEMS.filter(i=>!i.req||wHas(i.req));
-function warTick(){ensureWar();const W=S.war;if(!W.own)return;if(W.auto)autoOrder();if(W.ord&&S.min>=W.ord.eta&&!W.ord.go){W.ord.go=true;DELIV={veh:W.ord.veh}}if(W.ord&&W.ord.go&&S.min>=W.ord.eta+40)wDeliver();const h=S.min/60;
+function warTick(){ensureWar();const W=S.war;if(!W.own)return;if(W.auto)autoOrder();if(W.ord){const NOW=S.day*1440+S.min;if(!W.ord.abs){W.ord.abs=1;W.ord.eta=S.day*1440+Math.min(W.ord.eta,S.min)}if(NOW>=W.ord.eta&&!W.ord.go){W.ord.go=true;DELIV={veh:W.ord.veh}}if(W.ord.go&&NOW>=W.ord.eta+40)wDeliver()}const h=S.min/60;
  W.q.forEach(c=>c.pat-=wHas('penjaga')?4:10);const gone=W.q.filter(c=>c.pat<=0);if(gone.length){toast(gone[0].n+' pergi, kelamaan nunggu');W.q=W.q.filter(c=>c.pat>0)}
  if(h>=6&&h<22&&W.q.length<3){const p=.22*(1+(wHas('etalase')?.15:0)+(wHas('spanduk')?.3:0)+(wHas('kursi')?.15:0));
   if(Math.random()<p){const its=wItems();let tot=0;const ws=its.map(i=>{const w=i.w*(i.k==='kopi'&&wHas('kursi')?2:1);tot+=w;return w});let r=Math.random()*tot,it=its[0];
@@ -400,7 +400,7 @@ function warungSheet(){ensureWar();const W=S.war;
  const cap=wCap();let h=`<div class="hd"><h2>Warung Juragan</h2>${X}</div><p class="sub">Pendapatan hari ini <b>${fmt(W.today)}</b> · total ${fmt(W.earn)}${wHas('penjaga')?' · dijaga Mbak Sri':''}</p>`;
  h+='<h3>Pembeli menunggu</h3>'+(W.q.length?W.q.map(c=>{const it=WITEMS.find(i=>i.k===c.k);return`<div class="row"><div><b>${c.n}</b><span>${it.n} ×${c.q} · ${fmt(it.s*c.q)} · sabar ${Math.max(0,c.pat)} menit lagi</span></div><button class="btn" data-a="wserve" data-i="${c.id}">Layani</button></div>`}).join('')+(W.q.length>1?'<div class="btns"><button class="btn alt" data-a="wall">Layani semua</button></div>':''):'<p class="empty">Belum ada pembeli. Warung buka jam 06.00–22.00.</p>');
  h+='<h3>Kulakan online</h3><div class="row"><div><b>Kulakan otomatis</b><span>Kalau stok tinggal sedikit, otomatis pesan ke grosir (uang disisakan minimal Rp100.000).</span></div><button class="btn '+(W.auto?'':'alt')+'" data-a="wauto">'+(W.auto?'NYALA':'MATI')+'</button></div>';
- if(W.ord)h+=`<p class="empty">Pesanan ${W.ord.qty} barang sedang dikirim pakai <b>${VEH[W.ord.veh].n}</b>, tiba sekitar jam ${hm(W.ord.eta)}.</p>`;
+ if(W.ord)h+=`<p class="empty">Pesanan ${W.ord.qty} barang sedang dikirim pakai <b>${VEH[W.ord.veh].n}</b>, tiba sekitar jam ${hm(W.ord.eta%1440)}.</p>`;
  h+=WITEMS.map(it=>{const ok=!it.req||wHas(it.req),st=W.st[it.k]||0,q=wcart[it.k]||0;return`<div class="row"><div><b>${it.n}</b><span>${ok?`Stok ${st}/${cap} · modal ${fmt(it.b)} · jual ${fmt(it.s)}`:'Butuh '+WUPS.find(u=>u.k===it.req).n.toLowerCase()}</span></div>${ok?`<div class="step"><button class="btn alt" data-a="wq" data-i="-10" data-k="${it.k}">−</button><b>${q}</b><button class="btn alt" data-a="wq" data-i="10" data-k="${it.k}" ${st+q>=cap?'disabled':''}>+</button></div>`:''}</div>`}).join('');
  {const items=Object.entries(wcart).filter(([k,q])=>q>0),qty=items.reduce((a,[k,q])=>a+q,0);if(qty){const veh=vehOf(qty),cost=items.reduce((a,[k,q])=>a+WITEMS.find(x=>x.k===k).b*q,0)+VEH[veh].f;
   h+=`<div class="iss"><div><b>${qty} barang · ${fmt(cost)}</b><span>Dikirim pakai ${VEH[veh].n} (ongkir ${fmt(VEH[veh].f)}). Sampai 30 barang bentor, sampai 120 pickup, lebih dari itu truk.</span></div><button class="btn" data-a="word" ${W.ord||S.money<cost?'disabled':''}>Pesan</button></div>`}}
@@ -410,7 +410,7 @@ function warungSheet(){ensureWar();const W=S.war;
 const TIERS={1:{n:'Kontrakan Petakan',base:300e3,jobs:['Buruh pabrik','Mahasiswa','Pedagang bakso','Pasutri muda','Driver ojol','Karyawan kantor','Keluarga','Keluarga'],free:[],wall:'#8fc1ad',post:'#7a6350',roof:null},
  2:{n:'Kontrakan Kamar Mandi Dalam',base:550e3,jobs:['Karyawan kantor','Pasutri muda','Guru','Perawat','Keluarga'],free:['km','kasur','cat'],wall:'#ead6ae',post:'#8a6a4a',roof:'#4f6f94'}};
 const MOTORP={'Keluarga':.85,'Driver ojol':1,'Buruh pabrik':.7,'Karyawan kantor':.5,'Mahasiswa':.45,'Pasutri muda':.5,'Guru':.6,'Perawat':.6,'Pedagang bakso':0};
-const BL='ABCDEFGHIJ',BX=b=>b===0?0:-27-(b-1)*16,KX=-12.2,RONDAX=-17.6,BADX=17.6;
+const BL='ABCDEFGHIJ',BX=b=>b===0?0:-27-(b-1)*16,KX=-12.2,RONDAX=-17.6,BADX=20.4;
 const PAYW=[];let DELIV=null;
 function dn(i){const d=S.doors[i];return BL[d.b||0]+((d.k||0)+1)}
 function tierOf(i){return (S.blocks[S.doors[i].b||0]||{tier:1}).tier}
@@ -454,7 +454,7 @@ Object.assign(A,{
  wq(i,k){const cap=wCap(),st=S.war.st[k]||0;wcart[k]=Math.max(0,Math.min(cap-st,(wcart[k]||0)+i));warungSheet()},
  word(){const items=Object.entries(wcart).filter(([k,q])=>q>0);if(!items.length){toast('Keranjang masih kosong');return}if(S.war.ord){toast('Tunggu pesanan sebelumnya datang dulu');return}
   const qty=items.reduce((a,[k,q])=>a+q,0),veh=vehOf(qty),cost=items.reduce((a,[k,q])=>a+WITEMS.find(x=>x.k===k).b*q,0)+VEH[veh].f;if(!can(0,cost))return;
-  S.war.ord={st:Object.fromEntries(items),eta:S.min+60,veh,qty};dTrack('order');wcart={};chat('Grosir Sinar Jaya','Pesanan '+qty+' barang diproses, dikirim pakai '+VEH[veh].n+'. Sampai sekitar 1 jam lagi ya, Pak.');toast('Pesanan dikirim pakai '+VEH[veh].n);after()}});
+  S.war.ord={st:Object.fromEntries(items),eta:S.day*1440+S.min+60,abs:1,veh,qty};dTrack('order');wcart={};chat('Grosir Sinar Jaya','Pesanan '+qty+' barang diproses, dikirim pakai '+VEH[veh].n+'. Sampai sekitar 1 jam lagi ya, Pak.');toast('Pesanan dikirim pakai '+VEH[veh].n);after()}});
 /* ---------- dialog, misi harian, obrolan, pencapaian ---------- */
 let DQ=[],DCB=null,dTyping=null,dFull='';
 function dlgOpen(){return $('#dlg').classList.contains('on')}
@@ -937,7 +937,7 @@ function charPose(o,k,t){const s=o.sp&&o.sp.userData.sp;if(!s)return;s.off=null;
  spSet(o.sp,o.spK,o.face>0);o.sp.scale.set(1.5,1.5,1.5);s.rot=rot;s.dy=dy;s.bias=o.portrait?0:1;o.sp.scale.set(1.5,1.5*sy,1.5);
  if(o.g.rotation.z){o.g.rotation.z=0}if(o.blob)o.blob.visible=!rot||Math.abs(rot)<1}
 
-function makeChar(L){const g=new T3.Group(),o={g,L};const sk=L.sk,SM=L.batik?new T3.MeshStandardMaterial({map:TX.batik,roughness:.85}):L.sh;
+const CHS=[];let PEDS=[];function makeChar(L){const g=new T3.Group(),o={g,L};CHS.push({g,t:performance.now()});const sk=L.sk,SM=L.batik?new T3.MeshStandardMaterial({map:TX.batik,roughness:.85}):L.sh;
  o.hips=new T3.Group();o.hips.position.y=.42;g.add(o.hips);
  const leg=x=>{const p=new T3.Group();p.position.x=x;o.hips.add(p);cyl(.075,.07,.38,L.pt,0,-.19,0,p);rbox(.15,.08,.22,.03,'#3a2a20',0,-.39,.04,p);return p};
  o.legL=leg(-.1);o.legR=leg(.1);
@@ -1177,10 +1177,10 @@ function buildSeberang(){buildPerumahan();const pm=new T3.MeshStandardMaterial({
  for(let k=0;k<6;k++){const q=new T3.Mesh(new T3.PlaneGeometry(.55,2.8),lm);q.rotation.x=-Math.PI/2;q.position.set(11.9+k*.0+(k-2.5)*.8+1.1,.018,6.6);q.scale.y=1.25;q.rotation.z=0;scene.add(q)}
  const D=new T3.Group();scene.add(D);
  [-24,-16,-8,0,8,16,24,32].forEach(x=>{D.add(spr('lampu',{h:3,x,z:9.0,bias:.4}));D.add(spr('lampu',{h:3,x:x+4,z:4.35,bias:.3}))});
- D.add(spr('halte',{w:3,x:-17.5,z:9.6,bias:.6}));D.add(spr('ojek',{w:3,x:-22,z:9.8,bias:.6}));D.add(spr('tongsampah',{w:1.8,x:-14.6,z:9.3,bias:.4}));
+ D.add(spr('halte',{w:3,x:-17.5,z:11.6,bias:.6}));D.add(spr('ojek',{w:3,x:-22,z:11.8,bias:.6}));D.add(spr('tongsampah',{w:1.8,x:-14.6,z:10.9,bias:.4}));
  D.add(spr('atm',{w:3.2,x:17,z:RUKOZ-.4,bias:1}));D.add(spr('mall',{w:7.5,x:25,z:RUKOZ+.3,bias:2.2}));D.add(spr('airmancur',{w:2.6,x:20.5,z:12.4,bias:.6}));
  D.add(spr('palem',{w:1.2,x:21.2,z:RUKOZ+.8,bias:.5}));D.add(spr('palem',{w:1.2,x:29,z:RUKOZ+.8,bias:.5}));D.add(spr('satpam',{w:2.2,x:15.6,z:3.6,bias:.4}));
- D.add(spr('palem',{w:1.1,x:KX-2.6,z:2.2,bias:.4}));D.add(spr('palem',{w:1.1,x:KX+2.6,z:2.2,bias:.4}));D.add(spr('parkir',{w:3.4,x:-26.6,z:10.2,bias:.6}));
+ D.add(spr('palem',{w:1.1,x:KX-2.6,z:2.2,bias:.4}));D.add(spr('palem',{w:1.1,x:KX+2.6,z:2.2,bias:.4}));D.add(spr('parkir',{w:3.4,x:-27.2,z:12.2,bias:.6}));
  RUKOX.slice(0,-1).forEach((x,i)=>{if(i%2===0)D.add(spr('bunga',{w:1.3,x:x+2.3,z:RUKOZ+.9,bias:.4}))});
  [[-6,11.4],[-5,11.6],[4.6,11.3],[9.2,11.5]].forEach(([x,z])=>D.add(spr('motor',{w:1.5,x,z,bias:.4})));
  D.add(spr('pagar',{w:2.4,x:-8.4,z:4.0,bias:.3}));D.add(spr('bunga',{w:1.5,x:-10.8,z:4.1,bias:.3}));D.add(spr('pagar',{w:2.4,x:7.4,z:4.0,bias:.3}))}
@@ -1229,7 +1229,9 @@ function trafficUpdate(t,dt,h){const night=h<5||h>=22,busy=(h>=6&&h<9)||(h>=16&&
   if(Math.abs(x0-camOff)<70&&Math.random()<.5)setTimeout(()=>{if(Math.abs(g.position.x-camOff)<20){sfx('whoosh',Math.abs(g.position.z-camZ)<6);if(/mo_|mb_/.test(K[0])&&Math.random()<.15)sfx('horn')}},Math.max(0,(Math.abs(camOff-x0)-12)/K[2]*1000));
   m.userData.veh={g,k:K[0]};TRF.push({g,lane,dir,k:K[0],len:K[1],sp:K[2]*(.85+Math.random()*.3),v:K[2],stop:(K[0]==='angkot'||K[0]==='bus')&&Math.random()<.7?1:0})});
  const obs=TRF.slice();if(DV)obs.push({g:DV.g,lane:7.6,dir:1,len:3.6,v:DV.v||0});
+ {const now=performance.now();PEDS=[];for(let k=CHS.length-1;k>=0;k--){const c=CHS[k],g=c.g;if(!g.parent){if(now-c.t>15000)CHS.splice(k,1);continue}c.t=now;if(!g.visible)continue;const z=g.position.z;if(z>4.4&&z<8.8)PEDS.push(g.position)}}
  for(let i=TRF.length-1;i>=0;i--){const v=TRF[i],x=v.g.position.x;let tg=v.sp;
+  for(const p of PEDS){if(Math.abs(p.z-v.lane)>1.05)continue;const dd=(p.x-x)*v.dir;if(dd>-.2&&dd<v.len/2+2.8){tg=0;v.v=Math.min(v.v,dd<v.len/2+.8?0:.8);if(!v.hp&&Math.random()<.02){v.hp=1;sfx('horn')}}}
   for(const o of obs){if(o===v||o.lane!==v.lane)continue;const d=(o.g.position.x-x)*v.dir;if(d>0&&d<(o.len+v.len)/2+3.2){tg=Math.min(tg,(o.v||0)*.85);if(d<(o.len+v.len)/2+1.2){tg=0;v.v=Math.min(v.v,o.v||0)}}}
   if(S.cek&&v.lane===7.6&&x>-9&&x<-3)tg=Math.min(tg,1.3);if(JC.on){const gp=J.c.g.position;if(Math.abs(gp.z-v.lane)<1.1){const dd=(gp.x-x)*v.dir;if(dd>0&&dd<v.len/2+3.5){tg=0;v.v=Math.min(v.v,.6);if(!v.hk&&dd<v.len/2+2){v.hk=1;sfx('horn')}}else v.hk=0}}if(EV.a&&EV.a.k==='kec'&&v.lane===5.6){const dd=(x-EV.a.x)*v.dir*-1;if(dd>0&&dd<(v.len/2+3)){tg=0;v.v=Math.min(v.v,.5)}}if(v.stop===1&&x>-21&&x<-17.5){tg=0;v.wait=(v.wait||0)+dt;if(v.wait>2.5)v.stop=2}
   v.v+=(tg-v.v)*Math.min(1,dt*2.5);v.g.position.x+=v.v*v.dir*dt;v.g.position.y=v.v>.5?Math.abs(Math.sin(t*14+i))*.015:0;
@@ -1377,7 +1379,7 @@ function folUpdate(dt){if(!FOL)return;const g=FOL.g;const b=document.getElementB
 function autoOrder(){const W=S.war,h=S.min/60;if(W.ord||h<7||h>20)return;const cap=wCap();const items=WITEMS.filter(it=>(!it.req||wHas(it.req))&&(W.st[it.k]||0)<cap*.3);if(!items.length)return;
  const ord={};let qty=0,cost=0;WITEMS.forEach(it=>{if(it.req&&!wHas(it.req))return;const need=cap-(W.st[it.k]||0);if(need>=Math.ceil(cap*.4)){ord[it.k]=need;qty+=need;cost+=it.b*need}});if(!qty)return;
  const veh=vehOf(qty);cost+=VEH[veh].f;if(S.money-cost<100e3){if(W.autoWarn!==S.day){W.autoWarn=S.day;chat('Grosir Sinar Jaya','Kulakan otomatis ditunda, saldo Juragan kurang dari '+fmt(cost+100e3)+'.')}return}
- S.money-=cost;W.ord={st:ord,eta:S.min+60,veh,qty};dTrack('order');chat('Grosir Sinar Jaya','[Otomatis] Pesanan '+qty+' barang ('+fmt(cost)+') dikirim pakai '+VEH[veh].n+'.');toast('Kulakan otomatis: '+qty+' barang dipesan')}
+ S.money-=cost;W.ord={st:ord,eta:S.day*1440+S.min+60,abs:1,veh,qty};dTrack('order');chat('Grosir Sinar Jaya','[Otomatis] Pesanan '+qty+' barang ('+fmt(cost)+') dikirim pakai '+VEH[veh].n+'.');toast('Kulakan otomatis: '+qty+' barang dipesan')}
 /* ===== MODE MASUK KAMAR ===== */
 let ROOM=null;
 function povPre(){if(!ROOM)return null;const i=ROOM.i,d=S.doors[i],R=rooms[i],B=blockG[d.b||0];if(!R||!B)return null;const keep=new Set([R.furn.parent,B,J.c.g]);if(chars[i])keep.add(chars[i].g);const F=FAMK[i];if(F){keep.add(F.ibu.g);keep.add(F.anak.g)}
