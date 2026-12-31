@@ -253,6 +253,1142 @@ setTimeout(function(){var l=document.getElementById('load');if(!l)return;var d=d
 
 <script src="three.min.js"></script>
 <script>
+( function () {
+
+	/**
+ * Full-screen textured quad shader
+ */
+	var CopyShader = {
+		uniforms: {
+			'tDiffuse': {
+				value: null
+			},
+			'opacity': {
+				value: 1.0
+			}
+		},
+		vertexShader:
+  /* glsl */
+  `
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vUv = uv;
+			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+		}`,
+		fragmentShader:
+  /* glsl */
+  `
+
+		uniform float opacity;
+
+		uniform sampler2D tDiffuse;
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vec4 texel = texture2D( tDiffuse, vUv );
+			gl_FragColor = opacity * texel;
+
+		}`
+	};
+
+	THREE.CopyShader = CopyShader;
+
+} )();
+( function () {
+
+	/**
+ * Luminosity
+ * http://en.wikipedia.org/wiki/Luminosity
+ */
+
+	const LuminosityHighPassShader = {
+		shaderID: 'luminosityHighPass',
+		uniforms: {
+			'tDiffuse': {
+				value: null
+			},
+			'luminosityThreshold': {
+				value: 1.0
+			},
+			'smoothWidth': {
+				value: 1.0
+			},
+			'defaultColor': {
+				value: new THREE.Color( 0x000000 )
+			},
+			'defaultOpacity': {
+				value: 0.0
+			}
+		},
+		vertexShader:
+  /* glsl */
+  `
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vUv = uv;
+
+			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+		}`,
+		fragmentShader:
+  /* glsl */
+  `
+
+		uniform sampler2D tDiffuse;
+		uniform vec3 defaultColor;
+		uniform float defaultOpacity;
+		uniform float luminosityThreshold;
+		uniform float smoothWidth;
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vec4 texel = texture2D( tDiffuse, vUv );
+
+			vec3 luma = vec3( 0.299, 0.587, 0.114 );
+
+			float v = dot( texel.xyz, luma );
+
+			vec4 outputColor = vec4( defaultColor.rgb, defaultOpacity );
+
+			float alpha = smoothstep( luminosityThreshold, luminosityThreshold + smoothWidth, v );
+
+			gl_FragColor = mix( outputColor, texel, alpha );
+
+		}`
+	};
+
+	THREE.LuminosityHighPassShader = LuminosityHighPassShader;
+
+} )();
+( function () {
+
+	/**
+ * Simple fake tilt-shift effect, modulating two pass Gaussian blur (see above) by vertical position
+ *
+ * - 9 samples per pass
+ * - standard deviation 2.7
+ * - "h" and "v" parameters should be set to "1 / width" and "1 / height"
+ * - "r" parameter control where "focused" horizontal line lies
+ */
+	var HorizontalTiltShiftShader = {
+		uniforms: {
+			'tDiffuse': {
+				value: null
+			},
+			'h': {
+				value: 1.0 / 512.0
+			},
+			'r': {
+				value: 0.35
+			}
+		},
+		vertexShader:
+  /* glsl */
+  `
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vUv = uv;
+			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+		}`,
+		fragmentShader:
+  /* glsl */
+  `
+
+		uniform sampler2D tDiffuse;
+		uniform float h;
+		uniform float r;
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vec4 sum = vec4( 0.0 );
+
+			float hh = h * abs( r - vUv.y );
+
+			sum += texture2D( tDiffuse, vec2( vUv.x - 4.0 * hh, vUv.y ) ) * 0.051;
+			sum += texture2D( tDiffuse, vec2( vUv.x - 3.0 * hh, vUv.y ) ) * 0.0918;
+			sum += texture2D( tDiffuse, vec2( vUv.x - 2.0 * hh, vUv.y ) ) * 0.12245;
+			sum += texture2D( tDiffuse, vec2( vUv.x - 1.0 * hh, vUv.y ) ) * 0.1531;
+			sum += texture2D( tDiffuse, vec2( vUv.x, vUv.y ) ) * 0.1633;
+			sum += texture2D( tDiffuse, vec2( vUv.x + 1.0 * hh, vUv.y ) ) * 0.1531;
+			sum += texture2D( tDiffuse, vec2( vUv.x + 2.0 * hh, vUv.y ) ) * 0.12245;
+			sum += texture2D( tDiffuse, vec2( vUv.x + 3.0 * hh, vUv.y ) ) * 0.0918;
+			sum += texture2D( tDiffuse, vec2( vUv.x + 4.0 * hh, vUv.y ) ) * 0.051;
+
+			gl_FragColor = sum;
+
+		}`
+	};
+
+	THREE.HorizontalTiltShiftShader = HorizontalTiltShiftShader;
+
+} )();
+( function () {
+
+	/**
+ * Simple fake tilt-shift effect, modulating two pass Gaussian blur (see above) by vertical position
+ *
+ * - 9 samples per pass
+ * - standard deviation 2.7
+ * - "h" and "v" parameters should be set to "1 / width" and "1 / height"
+ * - "r" parameter control where "focused" horizontal line lies
+ */
+	const VerticalTiltShiftShader = {
+		uniforms: {
+			'tDiffuse': {
+				value: null
+			},
+			'v': {
+				value: 1.0 / 512.0
+			},
+			'r': {
+				value: 0.35
+			}
+		},
+		vertexShader:
+  /* glsl */
+  `
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vUv = uv;
+			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+		}`,
+		fragmentShader:
+  /* glsl */
+  `
+
+		uniform sampler2D tDiffuse;
+		uniform float v;
+		uniform float r;
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vec4 sum = vec4( 0.0 );
+
+			float vv = v * abs( r - vUv.y );
+
+			sum += texture2D( tDiffuse, vec2( vUv.x, vUv.y - 4.0 * vv ) ) * 0.051;
+			sum += texture2D( tDiffuse, vec2( vUv.x, vUv.y - 3.0 * vv ) ) * 0.0918;
+			sum += texture2D( tDiffuse, vec2( vUv.x, vUv.y - 2.0 * vv ) ) * 0.12245;
+			sum += texture2D( tDiffuse, vec2( vUv.x, vUv.y - 1.0 * vv ) ) * 0.1531;
+			sum += texture2D( tDiffuse, vec2( vUv.x, vUv.y ) ) * 0.1633;
+			sum += texture2D( tDiffuse, vec2( vUv.x, vUv.y + 1.0 * vv ) ) * 0.1531;
+			sum += texture2D( tDiffuse, vec2( vUv.x, vUv.y + 2.0 * vv ) ) * 0.12245;
+			sum += texture2D( tDiffuse, vec2( vUv.x, vUv.y + 3.0 * vv ) ) * 0.0918;
+			sum += texture2D( tDiffuse, vec2( vUv.x, vUv.y + 4.0 * vv ) ) * 0.051;
+
+			gl_FragColor = sum;
+
+		}`
+	};
+
+	THREE.VerticalTiltShiftShader = VerticalTiltShiftShader;
+
+} )();
+( function () {
+
+	class EffectComposer {
+
+		constructor( renderer, renderTarget ) {
+
+			this.renderer = renderer;
+
+			if ( renderTarget === undefined ) {
+
+				const parameters = {
+					minFilter: THREE.LinearFilter,
+					magFilter: THREE.LinearFilter,
+					format: THREE.RGBAFormat
+				};
+				const size = renderer.getSize( new THREE.Vector2() );
+				this._pixelRatio = renderer.getPixelRatio();
+				this._width = size.width;
+				this._height = size.height;
+				renderTarget = new THREE.WebGLRenderTarget( this._width * this._pixelRatio, this._height * this._pixelRatio, parameters );
+				renderTarget.texture.name = 'EffectComposer.rt1';
+
+			} else {
+
+				this._pixelRatio = 1;
+				this._width = renderTarget.width;
+				this._height = renderTarget.height;
+
+			}
+
+			this.renderTarget1 = renderTarget;
+			this.renderTarget2 = renderTarget.clone();
+			this.renderTarget2.texture.name = 'EffectComposer.rt2';
+			this.writeBuffer = this.renderTarget1;
+			this.readBuffer = this.renderTarget2;
+			this.renderToScreen = true;
+			this.passes = []; // dependencies
+
+			if ( THREE.CopyShader === undefined ) {
+
+				console.error( 'THREE.EffectComposer relies on THREE.CopyShader' );
+
+			}
+
+			if ( THREE.ShaderPass === undefined ) {
+
+				console.error( 'THREE.EffectComposer relies on THREE.ShaderPass' );
+
+			}
+
+			this.copyPass = new THREE.ShaderPass( THREE.CopyShader );
+			this.clock = new THREE.Clock();
+
+		}
+
+		swapBuffers() {
+
+			const tmp = this.readBuffer;
+			this.readBuffer = this.writeBuffer;
+			this.writeBuffer = tmp;
+
+		}
+
+		addPass( pass ) {
+
+			this.passes.push( pass );
+			pass.setSize( this._width * this._pixelRatio, this._height * this._pixelRatio );
+
+		}
+
+		insertPass( pass, index ) {
+
+			this.passes.splice( index, 0, pass );
+			pass.setSize( this._width * this._pixelRatio, this._height * this._pixelRatio );
+
+		}
+
+		removePass( pass ) {
+
+			const index = this.passes.indexOf( pass );
+
+			if ( index !== - 1 ) {
+
+				this.passes.splice( index, 1 );
+
+			}
+
+		}
+
+		isLastEnabledPass( passIndex ) {
+
+			for ( let i = passIndex + 1; i < this.passes.length; i ++ ) {
+
+				if ( this.passes[ i ].enabled ) {
+
+					return false;
+
+				}
+
+			}
+
+			return true;
+
+		}
+
+		render( deltaTime ) {
+
+			// deltaTime value is in seconds
+			if ( deltaTime === undefined ) {
+
+				deltaTime = this.clock.getDelta();
+
+			}
+
+			const currentRenderTarget = this.renderer.getRenderTarget();
+			let maskActive = false;
+
+			for ( let i = 0, il = this.passes.length; i < il; i ++ ) {
+
+				const pass = this.passes[ i ];
+				if ( pass.enabled === false ) continue;
+				pass.renderToScreen = this.renderToScreen && this.isLastEnabledPass( i );
+				pass.render( this.renderer, this.writeBuffer, this.readBuffer, deltaTime, maskActive );
+
+				if ( pass.needsSwap ) {
+
+					if ( maskActive ) {
+
+						const context = this.renderer.getContext();
+						const stencil = this.renderer.state.buffers.stencil; //context.stencilFunc( context.NOTEQUAL, 1, 0xffffffff );
+
+						stencil.setFunc( context.NOTEQUAL, 1, 0xffffffff );
+						this.copyPass.render( this.renderer, this.writeBuffer, this.readBuffer, deltaTime ); //context.stencilFunc( context.EQUAL, 1, 0xffffffff );
+
+						stencil.setFunc( context.EQUAL, 1, 0xffffffff );
+
+					}
+
+					this.swapBuffers();
+
+				}
+
+				if ( THREE.MaskPass !== undefined ) {
+
+					if ( pass instanceof THREE.MaskPass ) {
+
+						maskActive = true;
+
+					} else if ( pass instanceof THREE.ClearMaskPass ) {
+
+						maskActive = false;
+
+					}
+
+				}
+
+			}
+
+			this.renderer.setRenderTarget( currentRenderTarget );
+
+		}
+
+		reset( renderTarget ) {
+
+			if ( renderTarget === undefined ) {
+
+				const size = this.renderer.getSize( new THREE.Vector2() );
+				this._pixelRatio = this.renderer.getPixelRatio();
+				this._width = size.width;
+				this._height = size.height;
+				renderTarget = this.renderTarget1.clone();
+				renderTarget.setSize( this._width * this._pixelRatio, this._height * this._pixelRatio );
+
+			}
+
+			this.renderTarget1.dispose();
+			this.renderTarget2.dispose();
+			this.renderTarget1 = renderTarget;
+			this.renderTarget2 = renderTarget.clone();
+			this.writeBuffer = this.renderTarget1;
+			this.readBuffer = this.renderTarget2;
+
+		}
+
+		setSize( width, height ) {
+
+			this._width = width;
+			this._height = height;
+			const effectiveWidth = this._width * this._pixelRatio;
+			const effectiveHeight = this._height * this._pixelRatio;
+			this.renderTarget1.setSize( effectiveWidth, effectiveHeight );
+			this.renderTarget2.setSize( effectiveWidth, effectiveHeight );
+
+			for ( let i = 0; i < this.passes.length; i ++ ) {
+
+				this.passes[ i ].setSize( effectiveWidth, effectiveHeight );
+
+			}
+
+		}
+
+		setPixelRatio( pixelRatio ) {
+
+			this._pixelRatio = pixelRatio;
+			this.setSize( this._width, this._height );
+
+		}
+
+	}
+
+	class Pass {
+
+		constructor() {
+
+			// if set to true, the pass is processed by the composer
+			this.enabled = true; // if set to true, the pass indicates to swap read and write buffer after rendering
+
+			this.needsSwap = true; // if set to true, the pass clears its buffer before rendering
+
+			this.clear = false; // if set to true, the result of the pass is rendered to screen. This is set automatically by EffectComposer.
+
+			this.renderToScreen = false;
+
+		}
+
+		setSize( ) {}
+
+		render( ) {
+
+			console.error( 'THREE.Pass: .render() must be implemented in derived pass.' );
+
+		}
+
+	} // Helper for passes that need to fill the viewport with a single quad.
+
+
+	const _camera = new THREE.OrthographicCamera( - 1, 1, 1, - 1, 0, 1 ); // https://github.com/mrdoob/three.js/pull/21358
+
+
+	const _geometry = new THREE.BufferGeometry();
+
+	_geometry.setAttribute( 'position', new THREE.Float32BufferAttribute( [ - 1, 3, 0, - 1, - 1, 0, 3, - 1, 0 ], 3 ) );
+
+	_geometry.setAttribute( 'uv', new THREE.Float32BufferAttribute( [ 0, 2, 0, 0, 2, 0 ], 2 ) );
+
+	class FullScreenQuad {
+
+		constructor( material ) {
+
+			this._mesh = new THREE.Mesh( _geometry, material );
+
+		}
+
+		dispose() {
+
+			this._mesh.geometry.dispose();
+
+		}
+
+		render( renderer ) {
+
+			renderer.render( this._mesh, _camera );
+
+		}
+
+		get material() {
+
+			return this._mesh.material;
+
+		}
+
+		set material( value ) {
+
+			this._mesh.material = value;
+
+		}
+
+	}
+
+	THREE.EffectComposer = EffectComposer;
+	THREE.FullScreenQuad = FullScreenQuad;
+	THREE.Pass = Pass;
+
+} )();
+( function () {
+
+	class RenderPass extends THREE.Pass {
+
+		constructor( scene, camera, overrideMaterial, clearColor, clearAlpha ) {
+
+			super();
+			this.scene = scene;
+			this.camera = camera;
+			this.overrideMaterial = overrideMaterial;
+			this.clearColor = clearColor;
+			this.clearAlpha = clearAlpha !== undefined ? clearAlpha : 0;
+			this.clear = true;
+			this.clearDepth = false;
+			this.needsSwap = false;
+			this._oldClearColor = new THREE.Color();
+
+		}
+
+		render( renderer, writeBuffer, readBuffer
+			/*, deltaTime, maskActive */
+		) {
+
+			const oldAutoClear = renderer.autoClear;
+			renderer.autoClear = false;
+			let oldClearAlpha, oldOverrideMaterial;
+
+			if ( this.overrideMaterial !== undefined ) {
+
+				oldOverrideMaterial = this.scene.overrideMaterial;
+				this.scene.overrideMaterial = this.overrideMaterial;
+
+			}
+
+			if ( this.clearColor ) {
+
+				renderer.getClearColor( this._oldClearColor );
+				oldClearAlpha = renderer.getClearAlpha();
+				renderer.setClearColor( this.clearColor, this.clearAlpha );
+
+			}
+
+			if ( this.clearDepth ) {
+
+				renderer.clearDepth();
+
+			}
+
+			renderer.setRenderTarget( this.renderToScreen ? null : readBuffer ); // TODO: Avoid using autoClear properties, see https://github.com/mrdoob/three.js/pull/15571#issuecomment-465669600
+
+			if ( this.clear ) renderer.clear( renderer.autoClearColor, renderer.autoClearDepth, renderer.autoClearStencil );
+			renderer.render( this.scene, this.camera );
+
+			if ( this.clearColor ) {
+
+				renderer.setClearColor( this._oldClearColor, oldClearAlpha );
+
+			}
+
+			if ( this.overrideMaterial !== undefined ) {
+
+				this.scene.overrideMaterial = oldOverrideMaterial;
+
+			}
+
+			renderer.autoClear = oldAutoClear;
+
+		}
+
+	}
+
+	THREE.RenderPass = RenderPass;
+
+} )();
+( function () {
+
+	class ShaderPass extends THREE.Pass {
+
+		constructor( shader, textureID ) {
+
+			super();
+			this.textureID = textureID !== undefined ? textureID : 'tDiffuse';
+
+			if ( shader instanceof THREE.ShaderMaterial ) {
+
+				this.uniforms = shader.uniforms;
+				this.material = shader;
+
+			} else if ( shader ) {
+
+				this.uniforms = THREE.UniformsUtils.clone( shader.uniforms );
+				this.material = new THREE.ShaderMaterial( {
+					defines: Object.assign( {}, shader.defines ),
+					uniforms: this.uniforms,
+					vertexShader: shader.vertexShader,
+					fragmentShader: shader.fragmentShader
+				} );
+
+			}
+
+			this.fsQuad = new THREE.FullScreenQuad( this.material );
+
+		}
+
+		render( renderer, writeBuffer, readBuffer
+			/*, deltaTime, maskActive */
+		) {
+
+			if ( this.uniforms[ this.textureID ] ) {
+
+				this.uniforms[ this.textureID ].value = readBuffer.texture;
+
+			}
+
+			this.fsQuad.material = this.material;
+
+			if ( this.renderToScreen ) {
+
+				renderer.setRenderTarget( null );
+				this.fsQuad.render( renderer );
+
+			} else {
+
+				renderer.setRenderTarget( writeBuffer ); // TODO: Avoid using autoClear properties, see https://github.com/mrdoob/three.js/pull/15571#issuecomment-465669600
+
+				if ( this.clear ) renderer.clear( renderer.autoClearColor, renderer.autoClearDepth, renderer.autoClearStencil );
+				this.fsQuad.render( renderer );
+
+			}
+
+		}
+
+	}
+
+	THREE.ShaderPass = ShaderPass;
+
+} )();
+( function () {
+
+	class MaskPass extends THREE.Pass {
+
+		constructor( scene, camera ) {
+
+			super();
+			this.scene = scene;
+			this.camera = camera;
+			this.clear = true;
+			this.needsSwap = false;
+			this.inverse = false;
+
+		}
+
+		render( renderer, writeBuffer, readBuffer
+			/*, deltaTime, maskActive */
+		) {
+
+			const context = renderer.getContext();
+			const state = renderer.state; // don't update color or depth
+
+			state.buffers.color.setMask( false );
+			state.buffers.depth.setMask( false ); // lock buffers
+
+			state.buffers.color.setLocked( true );
+			state.buffers.depth.setLocked( true ); // set up stencil
+
+			let writeValue, clearValue;
+
+			if ( this.inverse ) {
+
+				writeValue = 0;
+				clearValue = 1;
+
+			} else {
+
+				writeValue = 1;
+				clearValue = 0;
+
+			}
+
+			state.buffers.stencil.setTest( true );
+			state.buffers.stencil.setOp( context.REPLACE, context.REPLACE, context.REPLACE );
+			state.buffers.stencil.setFunc( context.ALWAYS, writeValue, 0xffffffff );
+			state.buffers.stencil.setClear( clearValue );
+			state.buffers.stencil.setLocked( true ); // draw into the stencil buffer
+
+			renderer.setRenderTarget( readBuffer );
+			if ( this.clear ) renderer.clear();
+			renderer.render( this.scene, this.camera );
+			renderer.setRenderTarget( writeBuffer );
+			if ( this.clear ) renderer.clear();
+			renderer.render( this.scene, this.camera ); // unlock color and depth buffer for subsequent rendering
+
+			state.buffers.color.setLocked( false );
+			state.buffers.depth.setLocked( false ); // only render where stencil is set to 1
+
+			state.buffers.stencil.setLocked( false );
+			state.buffers.stencil.setFunc( context.EQUAL, 1, 0xffffffff ); // draw if == 1
+
+			state.buffers.stencil.setOp( context.KEEP, context.KEEP, context.KEEP );
+			state.buffers.stencil.setLocked( true );
+
+		}
+
+	}
+
+	class ClearMaskPass extends THREE.Pass {
+
+		constructor() {
+
+			super();
+			this.needsSwap = false;
+
+		}
+
+		render( renderer
+			/*, writeBuffer, readBuffer, deltaTime, maskActive */
+		) {
+
+			renderer.state.buffers.stencil.setLocked( false );
+			renderer.state.buffers.stencil.setTest( false );
+
+		}
+
+	}
+
+	THREE.ClearMaskPass = ClearMaskPass;
+	THREE.MaskPass = MaskPass;
+
+} )();
+( function () {
+
+	/**
+ * UnrealBloomPass is inspired by the bloom pass of Unreal Engine. It creates a
+ * mip map chain of bloom textures and blurs them with different radii. Because
+ * of the weighted combination of mips, and because larger blurs are done on
+ * higher mips, this effect provides good quality and performance.
+ *
+ * Reference:
+ * - https://docs.unrealengine.com/latest/INT/Engine/Rendering/PostProcessEffects/Bloom/
+ */
+
+	class UnrealBloomPass extends THREE.Pass {
+
+		constructor( resolution, strength, radius, threshold ) {
+
+			super();
+			this.strength = strength !== undefined ? strength : 1;
+			this.radius = radius;
+			this.threshold = threshold;
+			this.resolution = resolution !== undefined ? new THREE.Vector2( resolution.x, resolution.y ) : new THREE.Vector2( 256, 256 ); // create color only once here, reuse it later inside the render function
+
+			this.clearColor = new THREE.Color( 0, 0, 0 ); // render targets
+
+			const pars = {
+				minFilter: THREE.LinearFilter,
+				magFilter: THREE.LinearFilter,
+				format: THREE.RGBAFormat
+			};
+			this.renderTargetsHorizontal = [];
+			this.renderTargetsVertical = [];
+			this.nMips = 5;
+			let resx = Math.round( this.resolution.x / 2 );
+			let resy = Math.round( this.resolution.y / 2 );
+			this.renderTargetBright = new THREE.WebGLRenderTarget( resx, resy, pars );
+			this.renderTargetBright.texture.name = 'UnrealBloomPass.bright';
+			this.renderTargetBright.texture.generateMipmaps = false;
+
+			for ( let i = 0; i < this.nMips; i ++ ) {
+
+				const renderTargetHorizonal = new THREE.WebGLRenderTarget( resx, resy, pars );
+				renderTargetHorizonal.texture.name = 'UnrealBloomPass.h' + i;
+				renderTargetHorizonal.texture.generateMipmaps = false;
+				this.renderTargetsHorizontal.push( renderTargetHorizonal );
+				const renderTargetVertical = new THREE.WebGLRenderTarget( resx, resy, pars );
+				renderTargetVertical.texture.name = 'UnrealBloomPass.v' + i;
+				renderTargetVertical.texture.generateMipmaps = false;
+				this.renderTargetsVertical.push( renderTargetVertical );
+				resx = Math.round( resx / 2 );
+				resy = Math.round( resy / 2 );
+
+			} // luminosity high pass material
+
+
+			if ( THREE.LuminosityHighPassShader === undefined ) console.error( 'THREE.UnrealBloomPass relies on THREE.LuminosityHighPassShader' );
+			const highPassShader = THREE.LuminosityHighPassShader;
+			this.highPassUniforms = THREE.UniformsUtils.clone( highPassShader.uniforms );
+			this.highPassUniforms[ 'luminosityThreshold' ].value = threshold;
+			this.highPassUniforms[ 'smoothWidth' ].value = 0.01;
+			this.materialHighPassFilter = new THREE.ShaderMaterial( {
+				uniforms: this.highPassUniforms,
+				vertexShader: highPassShader.vertexShader,
+				fragmentShader: highPassShader.fragmentShader,
+				defines: {}
+			} ); // Gaussian Blur Materials
+
+			this.separableBlurMaterials = [];
+			const kernelSizeArray = [ 3, 5, 7, 9, 11 ];
+			resx = Math.round( this.resolution.x / 2 );
+			resy = Math.round( this.resolution.y / 2 );
+
+			for ( let i = 0; i < this.nMips; i ++ ) {
+
+				this.separableBlurMaterials.push( this.getSeperableBlurMaterial( kernelSizeArray[ i ] ) );
+				this.separableBlurMaterials[ i ].uniforms[ 'texSize' ].value = new THREE.Vector2( resx, resy );
+				resx = Math.round( resx / 2 );
+				resy = Math.round( resy / 2 );
+
+			} // Composite material
+
+
+			this.compositeMaterial = this.getCompositeMaterial( this.nMips );
+			this.compositeMaterial.uniforms[ 'blurTexture1' ].value = this.renderTargetsVertical[ 0 ].texture;
+			this.compositeMaterial.uniforms[ 'blurTexture2' ].value = this.renderTargetsVertical[ 1 ].texture;
+			this.compositeMaterial.uniforms[ 'blurTexture3' ].value = this.renderTargetsVertical[ 2 ].texture;
+			this.compositeMaterial.uniforms[ 'blurTexture4' ].value = this.renderTargetsVertical[ 3 ].texture;
+			this.compositeMaterial.uniforms[ 'blurTexture5' ].value = this.renderTargetsVertical[ 4 ].texture;
+			this.compositeMaterial.uniforms[ 'bloomStrength' ].value = strength;
+			this.compositeMaterial.uniforms[ 'bloomRadius' ].value = 0.1;
+			this.compositeMaterial.needsUpdate = true;
+			const bloomFactors = [ 1.0, 0.8, 0.6, 0.4, 0.2 ];
+			this.compositeMaterial.uniforms[ 'bloomFactors' ].value = bloomFactors;
+			this.bloomTintColors = [ new THREE.Vector3( 1, 1, 1 ), new THREE.Vector3( 1, 1, 1 ), new THREE.Vector3( 1, 1, 1 ), new THREE.Vector3( 1, 1, 1 ), new THREE.Vector3( 1, 1, 1 ) ];
+			this.compositeMaterial.uniforms[ 'bloomTintColors' ].value = this.bloomTintColors; // copy material
+
+			if ( THREE.CopyShader === undefined ) {
+
+				console.error( 'THREE.UnrealBloomPass relies on THREE.CopyShader' );
+
+			}
+
+			const copyShader = THREE.CopyShader;
+			this.copyUniforms = THREE.UniformsUtils.clone( copyShader.uniforms );
+			this.copyUniforms[ 'opacity' ].value = 1.0;
+			this.materialCopy = new THREE.ShaderMaterial( {
+				uniforms: this.copyUniforms,
+				vertexShader: copyShader.vertexShader,
+				fragmentShader: copyShader.fragmentShader,
+				blending: THREE.AdditiveBlending,
+				depthTest: false,
+				depthWrite: false,
+				transparent: true
+			} );
+			this.enabled = true;
+			this.needsSwap = false;
+			this._oldClearColor = new THREE.Color();
+			this.oldClearAlpha = 1;
+			this.basic = new THREE.MeshBasicMaterial();
+			this.fsQuad = new THREE.FullScreenQuad( null );
+
+		}
+
+		dispose() {
+
+			for ( let i = 0; i < this.renderTargetsHorizontal.length; i ++ ) {
+
+				this.renderTargetsHorizontal[ i ].dispose();
+
+			}
+
+			for ( let i = 0; i < this.renderTargetsVertical.length; i ++ ) {
+
+				this.renderTargetsVertical[ i ].dispose();
+
+			}
+
+			this.renderTargetBright.dispose();
+
+		}
+
+		setSize( width, height ) {
+
+			let resx = Math.round( width / 2 );
+			let resy = Math.round( height / 2 );
+			this.renderTargetBright.setSize( resx, resy );
+
+			for ( let i = 0; i < this.nMips; i ++ ) {
+
+				this.renderTargetsHorizontal[ i ].setSize( resx, resy );
+				this.renderTargetsVertical[ i ].setSize( resx, resy );
+				this.separableBlurMaterials[ i ].uniforms[ 'texSize' ].value = new THREE.Vector2( resx, resy );
+				resx = Math.round( resx / 2 );
+				resy = Math.round( resy / 2 );
+
+			}
+
+		}
+
+		render( renderer, writeBuffer, readBuffer, deltaTime, maskActive ) {
+
+			renderer.getClearColor( this._oldClearColor );
+			this.oldClearAlpha = renderer.getClearAlpha();
+			const oldAutoClear = renderer.autoClear;
+			renderer.autoClear = false;
+			renderer.setClearColor( this.clearColor, 0 );
+			if ( maskActive ) renderer.state.buffers.stencil.setTest( false ); // Render input to screen
+
+			if ( this.renderToScreen ) {
+
+				this.fsQuad.material = this.basic;
+				this.basic.map = readBuffer.texture;
+				renderer.setRenderTarget( null );
+				renderer.clear();
+				this.fsQuad.render( renderer );
+
+			} // 1. Extract Bright Areas
+
+
+			this.highPassUniforms[ 'tDiffuse' ].value = readBuffer.texture;
+			this.highPassUniforms[ 'luminosityThreshold' ].value = this.threshold;
+			this.fsQuad.material = this.materialHighPassFilter;
+			renderer.setRenderTarget( this.renderTargetBright );
+			renderer.clear();
+			this.fsQuad.render( renderer ); // 2. Blur All the mips progressively
+
+			let inputRenderTarget = this.renderTargetBright;
+
+			for ( let i = 0; i < this.nMips; i ++ ) {
+
+				this.fsQuad.material = this.separableBlurMaterials[ i ];
+				this.separableBlurMaterials[ i ].uniforms[ 'colorTexture' ].value = inputRenderTarget.texture;
+				this.separableBlurMaterials[ i ].uniforms[ 'direction' ].value = UnrealBloomPass.BlurDirectionX;
+				renderer.setRenderTarget( this.renderTargetsHorizontal[ i ] );
+				renderer.clear();
+				this.fsQuad.render( renderer );
+				this.separableBlurMaterials[ i ].uniforms[ 'colorTexture' ].value = this.renderTargetsHorizontal[ i ].texture;
+				this.separableBlurMaterials[ i ].uniforms[ 'direction' ].value = UnrealBloomPass.BlurDirectionY;
+				renderer.setRenderTarget( this.renderTargetsVertical[ i ] );
+				renderer.clear();
+				this.fsQuad.render( renderer );
+				inputRenderTarget = this.renderTargetsVertical[ i ];
+
+			} // Composite All the mips
+
+
+			this.fsQuad.material = this.compositeMaterial;
+			this.compositeMaterial.uniforms[ 'bloomStrength' ].value = this.strength;
+			this.compositeMaterial.uniforms[ 'bloomRadius' ].value = this.radius;
+			this.compositeMaterial.uniforms[ 'bloomTintColors' ].value = this.bloomTintColors;
+			renderer.setRenderTarget( this.renderTargetsHorizontal[ 0 ] );
+			renderer.clear();
+			this.fsQuad.render( renderer ); // Blend it additively over the input texture
+
+			this.fsQuad.material = this.materialCopy;
+			this.copyUniforms[ 'tDiffuse' ].value = this.renderTargetsHorizontal[ 0 ].texture;
+			if ( maskActive ) renderer.state.buffers.stencil.setTest( true );
+
+			if ( this.renderToScreen ) {
+
+				renderer.setRenderTarget( null );
+				this.fsQuad.render( renderer );
+
+			} else {
+
+				renderer.setRenderTarget( readBuffer );
+				this.fsQuad.render( renderer );
+
+			} // Restore renderer settings
+
+
+			renderer.setClearColor( this._oldClearColor, this.oldClearAlpha );
+			renderer.autoClear = oldAutoClear;
+
+		}
+
+		getSeperableBlurMaterial( kernelRadius ) {
+
+			return new THREE.ShaderMaterial( {
+				defines: {
+					'KERNEL_RADIUS': kernelRadius,
+					'SIGMA': kernelRadius
+				},
+				uniforms: {
+					'colorTexture': {
+						value: null
+					},
+					'texSize': {
+						value: new THREE.Vector2( 0.5, 0.5 )
+					},
+					'direction': {
+						value: new THREE.Vector2( 0.5, 0.5 )
+					}
+				},
+				vertexShader: `varying vec2 vUv;
+				void main() {
+					vUv = uv;
+					gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+				}`,
+				fragmentShader: `#include <common>
+				varying vec2 vUv;
+				uniform sampler2D colorTexture;
+				uniform vec2 texSize;
+				uniform vec2 direction;
+
+				float gaussianPdf(in float x, in float sigma) {
+					return 0.39894 * exp( -0.5 * x * x/( sigma * sigma))/sigma;
+				}
+				void main() {
+					vec2 invSize = 1.0 / texSize;
+					float fSigma = float(SIGMA);
+					float weightSum = gaussianPdf(0.0, fSigma);
+					vec3 diffuseSum = texture2D( colorTexture, vUv).rgb * weightSum;
+					for( int i = 1; i < KERNEL_RADIUS; i ++ ) {
+						float x = float(i);
+						float w = gaussianPdf(x, fSigma);
+						vec2 uvOffset = direction * invSize * x;
+						vec3 sample1 = texture2D( colorTexture, vUv + uvOffset).rgb;
+						vec3 sample2 = texture2D( colorTexture, vUv - uvOffset).rgb;
+						diffuseSum += (sample1 + sample2) * w;
+						weightSum += 2.0 * w;
+					}
+					gl_FragColor = vec4(diffuseSum/weightSum, 1.0);
+				}`
+			} );
+
+		}
+
+		getCompositeMaterial( nMips ) {
+
+			return new THREE.ShaderMaterial( {
+				defines: {
+					'NUM_MIPS': nMips
+				},
+				uniforms: {
+					'blurTexture1': {
+						value: null
+					},
+					'blurTexture2': {
+						value: null
+					},
+					'blurTexture3': {
+						value: null
+					},
+					'blurTexture4': {
+						value: null
+					},
+					'blurTexture5': {
+						value: null
+					},
+					'dirtTexture': {
+						value: null
+					},
+					'bloomStrength': {
+						value: 1.0
+					},
+					'bloomFactors': {
+						value: null
+					},
+					'bloomTintColors': {
+						value: null
+					},
+					'bloomRadius': {
+						value: 0.0
+					}
+				},
+				vertexShader: `varying vec2 vUv;
+				void main() {
+					vUv = uv;
+					gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+				}`,
+				fragmentShader: `varying vec2 vUv;
+				uniform sampler2D blurTexture1;
+				uniform sampler2D blurTexture2;
+				uniform sampler2D blurTexture3;
+				uniform sampler2D blurTexture4;
+				uniform sampler2D blurTexture5;
+				uniform sampler2D dirtTexture;
+				uniform float bloomStrength;
+				uniform float bloomRadius;
+				uniform float bloomFactors[NUM_MIPS];
+				uniform vec3 bloomTintColors[NUM_MIPS];
+
+				float lerpBloomFactor(const in float factor) {
+					float mirrorFactor = 1.2 - factor;
+					return mix(factor, mirrorFactor, bloomRadius);
+				}
+
+				void main() {
+					gl_FragColor = bloomStrength * ( lerpBloomFactor(bloomFactors[0]) * vec4(bloomTintColors[0], 1.0) * texture2D(blurTexture1, vUv) +
+						lerpBloomFactor(bloomFactors[1]) * vec4(bloomTintColors[1], 1.0) * texture2D(blurTexture2, vUv) +
+						lerpBloomFactor(bloomFactors[2]) * vec4(bloomTintColors[2], 1.0) * texture2D(blurTexture3, vUv) +
+						lerpBloomFactor(bloomFactors[3]) * vec4(bloomTintColors[3], 1.0) * texture2D(blurTexture4, vUv) +
+						lerpBloomFactor(bloomFactors[4]) * vec4(bloomTintColors[4], 1.0) * texture2D(blurTexture5, vUv) );
+				}`
+			} );
+
+		}
+
+	}
+
+	UnrealBloomPass.BlurDirectionX = new THREE.Vector2( 1.0, 0.0 );
+	UnrealBloomPass.BlurDirectionY = new THREE.Vector2( 0.0, 1.0 );
+
+	THREE.UnrealBloomPass = UnrealBloomPass;
+
+} )();
+
+</script>
+<script>
 
 {
 const $=s=>document.querySelector(s);
@@ -1056,7 +2192,7 @@ function warUpdate(t,dt,h,night){ensureWar();const W=S.war;if(war.roof)war.roof.
   if(ds<.2){scene.remove(o.c.g);delete war.cust[id]}else{o.c.g.position.addScaledVector(d.normalize(),Math.min(ds,2.2*dt));o.c.g.rotation.y=Math.atan2(d.x,d.z);pose(o.c,'walk',t)}}}
 /* geser kamera */
 let camOff=0,camZ=0,pd=null,dragged=false;const PTR=new Map();let pinch=null;
-const YAW=Math.PI/4,PIT=.5236,CD=80;function applyCam(){cam.position.set(camOff+Math.sin(YAW)*Math.cos(PIT)*CD,1.1+Math.sin(PIT)*CD,camZ+Math.cos(YAW)*Math.cos(PIT)*CD);cam.lookAt(camOff,1.1,camZ)}
+const YAW=Math.PI/4,CD=80;let PIT=.5236;function applyCam(){cam.position.set(camOff+Math.sin(YAW)*Math.cos(PIT)*CD,1.1+Math.sin(PIT)*CD,camZ+Math.cos(YAW)*Math.cos(PIT)*CD);cam.lookAt(camOff,1.1,camZ)}
 $('#cv').addEventListener('pointerdown',e=>{PTR.set(e.pointerId,{x:e.clientX,y:e.clientY});if(PTR.size===2){const [a,b]=[...PTR.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:ZM};pd=null;dragged=true}else{pd={x:e.clientX,y:e.clientY,o:camOff,oz:camZ};dragged=false}});
 addEventListener('pointermove',e=>{if(PTR.has(e.pointerId))PTR.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(pinch&&PTR.size>=2){const [a,b]=[...PTR.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(d>10){ZM=pinch.z*pinch.d/d;applyZoom()}return}
@@ -1144,8 +2280,8 @@ function nearK(k){const p=SITE[k];return Math.abs(p[0]-camOff)<26&&Math.abs(p[1]
 function placeSites(){['masjid','pasar','sekolah','sawah','mancing'].forEach(k=>{const G=new T3.Group();G.position.set(SITE[k][0]-LOCX[k],0,SITE[k][1]);scene.add(G);SITEG[k]=G;const L=LOC[k];
   const mv=o=>{if(o&&o.isObject3D){scene.remove(o);G.add(o)}};mv(L.g);['sell','buy','kids','jm','pt','an'].forEach(a=>(L[a]||[]).forEach(c=>mv(c.g)));mv(L.kb)})}
 /* jalan aspal */
-function buildRoads(){const am=new T3.MeshStandardMaterial({color:'#5d6168',roughness:.95}),lm=new T3.MeshBasicMaterial({color:'#f3efe4'}),cm=new T3.MeshStandardMaterial({color:'#c9c3b5',roughness:.9});
- const road=(x0,x1,z0,z1)=>{const w=x1-x0,d=z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2;const m=new T3.Mesh(new T3.PlaneGeometry(w,d),am);m.rotation.x=-Math.PI/2;m.position.set(cx,.012,cz);m.receiveShadow=true;scene.add(m);
+function buildRoads(){const am=ROADM,lm=new T3.MeshBasicMaterial({color:'#f3efe4'}),cm=new T3.MeshStandardMaterial({color:'#c9c3b5',roughness:.9});
+ const road=(x0,x1,z0,z1)=>{const w=x1-x0,d=z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2;const m=new T3.Mesh(uvScale(new T3.PlaneGeometry(w,d),w/3.2,d/3.2),am);m.rotation.x=-Math.PI/2;m.position.set(cx,.012,cz);m.receiveShadow=true;scene.add(m);
   const hz=w>d;const L=hz?w:d;for(let u=-L/2+1;u<L/2-1;u+=2.4){const q=new T3.Mesh(new T3.PlaneGeometry(hz?1.2:.12,hz?.12:1.2),lm);q.rotation.x=-Math.PI/2;q.position.set(hz?cx+u:cx,.016,hz?cz:cz+u);scene.add(q)}
   [[0,1],[0,-1]].forEach(([a,sg])=>{const c=new T3.Mesh(new T3.BoxGeometry(hz?w:.25,.12,hz?.25:d),cm);c.position.set(hz?cx:cx+sg*(w/2+.12),.06,hz?cz+sg*(d/2+.12):cz);c.receiveShadow=true;scene.add(c)})};
  road(-140,140,4.7,8.5);road(11.8,14.2,-27,4.7);road(-36.2,-33.8,-27,4.7);road(58.8,61.2,-27,4.7);road(-36.2,61.2,-10.7,-8.3);road(-36.2,61.2,-27.2,-24.8)}
@@ -1171,8 +2307,8 @@ function buildPerumahan(){const G=new T3.Group();scene.add(G);
  row([-15.5,-20.5,-25.5],-15);row([33.5,38.5,43.5],-15);row([-12.5,-17.5,-22.5],-41);G.add(spr('villa',{w:4.6,x:39,z:-32,bias:1.2}));G.add(spr('rumahdir',{w:4.6,x:44.5,z:-32,bias:1.2}));G.add(spr('apartemen',{w:4,x:49,z:-15,bias:1.6}));G.add(spr('kosx',{w:4.4,x:-30.4,z:-15,bias:1.4}));
  const tr=(x,z)=>{cyl(.14,.18,1.6,'#7a5536',x,.8,z,G);sph(1.05,'#5fa25a',x,2.2,z,G);sph(.75,'#73b86a',x+.6,1.8,z+.3,G)};
  for(let x=-24;x<=44;x+=6)if(Math.abs(x-13)>2)tr(x,-7.2);for(let x=-20;x<=44;x+=6)if(Math.abs(x-13)>2&&Math.abs(x)>8)tr(x,-23.6);outline(G,.3)}
-function buildSeberang(){buildPerumahan();const pm=new T3.MeshStandardMaterial({color:'#cfc6b4',roughness:.95}),lm=new T3.MeshBasicMaterial({color:'#f6f1e4'});
- const pv=new T3.Mesh(new T3.PlaneGeometry(52,10.6),pm);pv.rotation.x=-Math.PI/2;pv.position.set(0,.01,13.4);pv.receiveShadow=true;scene.add(pv);
+function buildSeberang(){buildPerumahan();const pm=PAVEM,lm=new T3.MeshBasicMaterial({color:'#f6f1e4'});
+ const pv=new T3.Mesh(uvScale(new T3.PlaneGeometry(52,10.6),52/3,10.6/3),pm);pv.rotation.x=-Math.PI/2;pv.position.set(0,.01,13.4);pv.receiveShadow=true;scene.add(pv);
  for(let x=-12;x<=13;x+=2.3){const q=new T3.Mesh(new T3.PlaneGeometry(.1,3),lm);q.rotation.x=-Math.PI/2;q.position.set(x,.015,12.2);scene.add(q)}
  for(let k=0;k<6;k++){const q=new T3.Mesh(new T3.PlaneGeometry(.55,2.8),lm);q.rotation.x=-Math.PI/2;q.position.set(11.9+k*.0+(k-2.5)*.8+1.1,.018,6.6);q.scale.y=1.25;q.rotation.z=0;scene.add(q)}
  const D=new T3.Group();scene.add(D);
@@ -1772,6 +2908,184 @@ function buildCity(){const J=S.jab||0;if(cityKey===String(J))return;cityKey=Stri
  if(J>=5){sp('mall',7,52,-30,2.1,'KANTOR GUBERNUR','#16324f');sp('apartemen',4.6,-12.5,-48,1.8);sp('apartemen',4.6,-18,-48,1.8);sp('kosx',4.4,-23.5,-48,1.6);CITY.add(spr('airmancur',{w:3.4,x:-3,z:-46,bias:.8}))}
  if(J>=6){sp('mall',8,6,-47,2.4,'ISTANA JURAGAN','#7a1f1f');[0,3,9,12].forEach(x=>CITY.add(spr('palem',{w:1.3,x,z:-43.5,bias:.4})));sp('apartemen',5,28,-48,2);sp('apartemen',5,34,-48,2)}
  outline(CITY,.25)}
+
+/* =====================================================================
+   GRAFIS SINEMATIK
+   1 instancing prosedural · 2 tekstur PBR · 3 pantulan planar · 4 bloom
+   5 cahaya volumetrik · 6 color grading · 7 sudut kamera · 8 depth of field
+   ===================================================================== */
+const GFX={q:1,cam:0,on:{},t:0};
+const GQN=['Rendah','Sedang','Tinggi','Ultra'];
+const GPRE=[{inst:0,pbr:0,refl:0,bloom:0,vol:0,grade:0,dof:0},
+ {inst:1,pbr:1,refl:0,bloom:0,vol:1,grade:1,dof:0},
+ {inst:1,pbr:1,refl:1,bloom:1,vol:1,grade:1,dof:1},
+ {inst:2,pbr:1,refl:2,bloom:2,vol:1,grade:1,dof:1}];
+(function(){let d=null;try{d=JSON.parse(localStorage.getItem('jk_gfx')||'null')}catch(e){}
+ GFX.q=d&&d.q!==undefined?d.q:(LOWG?0:MOB?1:2);GFX.cam=d&&d.cam||0;GFX.on=Object.assign({},GPRE[GFX.q],d&&d.on||{})})();
+function gfxSave(){try{localStorage.setItem('jk_gfx',JSON.stringify({q:GFX.q,cam:GFX.cam,on:GFX.on}))}catch(e){}}
+
+/* ---------- 2. Tekstur PBR prosedural (albedo + normal + roughness) ---------- */
+function pbrCanvas(n,fn){const c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d');fn(g,n);return c}
+function hashN(x,y,s){const v=Math.sin(x*127.1+y*311.7+s*74.7)*43758.5453;return v-Math.floor(v)}
+function heightToNormal(hc,str){const n=hc.width,g=hc.getContext('2d'),src=g.getImageData(0,0,n,n).data,out=document.createElement('canvas');out.width=out.height=n;const og=out.getContext('2d'),od=og.createImageData(n,n),H=(x,y)=>src[(((y+n)%n)*n+((x+n)%n))*4]/255;
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const dx=(H(x+1,y)-H(x-1,y))*str,dy=(H(x,y+1)-H(x,y-1))*str,l=Math.hypot(dx,dy,1),i=(y*n+x)*4;od.data[i]=(-dx/l*.5+.5)*255;od.data[i+1]=(dy/l*.5+.5)*255;od.data[i+2]=(1/l*.5+.5)*255;od.data[i+3]=255}og.putImageData(od,0,0);return out}
+function texOf(c,rep){const t=new T3.CanvasTexture(c);t.wrapS=t.wrapT=T3.RepeatWrapping;if(rep)t.repeat.set(rep,rep);t.anisotropy=MOB?2:8;return t}
+function makePBR(){const N=MOB?256:512;
+ /* aspal: agregat, tambalan, retak */
+ const aH=pbrCanvas(N,(g,n)=>{g.fillStyle='#808080';g.fillRect(0,0,n,n);for(let i=0;i<n*n/18;i++){const x=Math.random()*n,y=Math.random()*n,v=Math.random()*90+90;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,y,1+Math.random()*2,1+Math.random()*2)}
+  g.strokeStyle='rgba(20,20,20,.9)';g.lineWidth=1.3;for(let k=0;k<5;k++){let x=Math.random()*n,y=Math.random()*n;g.beginPath();g.moveTo(x,y);for(let s=0;s<14;s++){x+=(Math.random()-.5)*26;y+=(Math.random()-.5)*26;g.lineTo(x,y)}g.stroke()}});
+ const aC=pbrCanvas(N,(g,n)=>{g.fillStyle='#5b5f66';g.fillRect(0,0,n,n);const d=aH.getContext('2d').getImageData(0,0,n,n).data,id=g.getImageData(0,0,n,n);for(let i=0;i<d.length;i+=4){const k=(d[i]-128)*.32;id.data[i]=Math.max(0,91+k);id.data[i+1]=Math.max(0,95+k);id.data[i+2]=Math.max(0,102+k)}g.putImageData(id,0,0);
+  for(let k=0;k<3;k++){g.fillStyle='rgba(40,42,46,.35)';g.fillRect(Math.random()*n,Math.random()*n,40+Math.random()*80,30+Math.random()*60)}});
+ const aR=pbrCanvas(N,(g,n)=>{const d=aH.getContext('2d').getImageData(0,0,n,n).data,id=g.createImageData(n,n);for(let i=0;i<d.length;i+=4){const v=215+(d[i]-128)*.25;id.data[i]=id.data[i+1]=id.data[i+2]=v;id.data[i+3]=255}g.putImageData(id,0,0)});
+ /* paving block */
+ const pH=pbrCanvas(N,(g,n)=>{g.fillStyle='#000';g.fillRect(0,0,n,n);const bw=n/4,bh=n/8;for(let r=0;r<8;r++)for(let c=-1;c<5;c++){const x=c*bw+(r%2?bw/2:0),y=r*bh;const v=170+Math.random()*60;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x+2,y+2,bw-4,bh-4)}});
+ const pC=pbrCanvas(N,(g,n)=>{const bw=n/4,bh=n/8;g.fillStyle='#9d9383';g.fillRect(0,0,n,n);for(let r=0;r<8;r++)for(let c=-1;c<5;c++){const x=c*bw+(r%2?bw/2:0),y=r*bh,j=Math.random()*18-9;g.fillStyle=`rgb(${206+j},${197+j},${180+j})`;g.fillRect(x+2,y+2,bw-4,bh-4);for(let s=0;s<30;s++){g.fillStyle='rgba(120,110,95,.18)';g.fillRect(x+2+Math.random()*(bw-6),y+2+Math.random()*(bh-6),2,2)}}});
+ /* tanah halaman (dari tekstur lama) */
+ const gImg=TX.pave.image;let gH=null;try{gH=pbrCanvas(256,(g,n)=>{g.drawImage(gImg,0,0,n,n);const id=g.getImageData(0,0,n,n);for(let i=0;i<id.data.length;i+=4){const l=(id.data[i]+id.data[i+1]+id.data[i+2])/3+(Math.random()-.5)*30;id.data[i]=id.data[i+1]=id.data[i+2]=l}g.putImageData(id,0,0)})}catch(e){}
+ /* air: riak */
+ const wH=pbrCanvas(256,(g,n)=>{g.fillStyle='#808080';g.fillRect(0,0,n,n);for(let i=0;i<260;i++){const x=Math.random()*n,y=Math.random()*n,r=4+Math.random()*22;const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(255,255,255,.22)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(x-r,y-r,r*2,r*2)}});
+ /* genangan (mask pantulan jalan basah) */
+ const mk=pbrCanvas(256,(g,n)=>{g.fillStyle='#000';g.fillRect(0,0,n,n);for(let i=0;i<40;i++){const x=Math.random()*n,y=Math.random()*n,r=10+Math.random()*40;const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(255,255,255,.95)');gr.addColorStop(.7,'rgba(255,255,255,.5)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.ellipse(x,y,r,r*.55,Math.random()*3,0,7);g.fill()}});
+ return{asphalt:{map:texOf(aC),normalMap:texOf(heightToNormal(aH,5)),roughnessMap:texOf(aR)},pave:{map:texOf(pC),normalMap:texOf(heightToNormal(pH,4))},groundN:gH?texOf(heightToNormal(gH,2.2)):null,waterN:texOf(heightToNormal(wH,6)),puddle:texOf(mk)}}
+let PBR=null;const ROADM=new T3.MeshStandardMaterial({color:'#5d6168',roughness:.95}),PAVEM=new T3.MeshStandardMaterial({color:'#cfc6b4',roughness:.95});
+function uvScale(geo,sx,sy){const u=geo.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*sx,u.getY(i)*sy);u.needsUpdate=true;return geo}
+function gfxPBR(){if(!GFX.on.pbr)return;if(!PBR)PBR=makePBR();
+ Object.assign(ROADM,{map:PBR.asphalt.map,normalMap:PBR.asphalt.normalMap,roughnessMap:PBR.asphalt.roughnessMap,color:new T3.Color('#ffffff'),roughness:1,metalness:0});ROADM.normalScale=new T3.Vector2(.9,.9);ROADM.needsUpdate=true;
+ Object.assign(PAVEM,{map:PBR.pave.map,normalMap:PBR.pave.normalMap,color:new T3.Color('#ffffff'),roughness:.88});PAVEM.normalScale=new T3.Vector2(.7,.7);PAVEM.needsUpdate=true;
+ if(PBR.groundN){PBR.groundN.repeat.copy(TX.pave.repeat);ground.material.normalMap=PBR.groundN;ground.material.normalScale=new T3.Vector2(.6,.6);ground.material.needsUpdate=true}}
+
+/* ---------- 3. Pantulan planar (cermin horizontal untuk kamera ortografis) ---------- */
+const MIRRORS=[];
+function makeMirror(w,d,res,o){o=o||{};const rt=new T3.WebGLRenderTarget(res,Math.round(res*Math.min(1,d/w*1.6+.3)),{minFilter:T3.LinearFilter,magFilter:T3.LinearFilter,format:T3.RGBAFormat});
+ const vc=new T3.OrthographicCamera(-1,1,1,-1,.1,500),tm=new T3.Matrix4();
+ const mat=new T3.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{tMir:{value:rt.texture},tm:{value:tm},tN:{value:PBR?PBR.waterN:null},tMask:{value:o.mask||null},time:{value:0},col:{value:new T3.Color(o.col||'#3d8fc6')},mixR:{value:o.mix||.6},op:{value:o.op===undefined?1:o.op},dist:{value:o.dist||.02},rep:{value:o.rep||2},useMask:{value:o.mask?1:0}},
+  vertexShader:`uniform mat4 tm;varying vec4 vP;varying vec2 vU;void main(){vU=uv;vP=tm*modelMatrix*vec4(position,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`uniform sampler2D tMir,tN,tMask;uniform vec3 col;uniform float time,mixR,op,dist,rep,useMask;varying vec4 vP;varying vec2 vU;
+   void main(){vec2 n=(texture2D(tN,vU*rep+vec2(time*.02,time*.013)).rg+texture2D(tN,vU*rep*1.7-vec2(time*.017,time*.01)).rg-1.)*dist;
+    vec4 p=vP;p.xy+=n*p.w;vec3 r=texture2DProj(tMir,p).rgb;float fres=.65+.35*(1.-abs(n.x)*8.);vec3 c=mix(col,r,mixR*fres);float a=op;
+    if(useMask>.5){float m=texture2D(tMask,vU*rep*.5).r;a*=smoothstep(.2,.8,m);}gl_FragColor=vec4(c,a);}`});
+ const m=new T3.Mesh(new T3.PlaneGeometry(w,d),mat);m.rotation.x=-Math.PI/2;m.renderOrder=0;m.userData.mir={rt,vc,tm,skip:0,every:o.every||2};
+ const _p=new T3.Vector3(),_t=new T3.Vector3(),_u=new T3.Vector3(),_d=new T3.Vector3(),PL=new T3.Plane(),BIAS=new T3.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
+ m.onBeforeRender=(r,sc,camera)=>{const M=m.userData.mir;if(M.busy||camera!==cam)return;if(M.skip++%M.every)return;M.busy=1;
+  m.getWorldPosition(_p);const hy=_p.y;_d.set(0,0,-1).applyQuaternion(cam.quaternion);
+  vc.position.copy(cam.position);vc.position.y=2*hy-cam.position.y;_t.copy(cam.position).add(_d);_t.y=2*hy-_t.y;_u.set(0,1,0).applyQuaternion(cam.quaternion);_u.y=-_u.y;
+  vc.up.copy(_u);vc.lookAt(_t);Object.assign(vc,{left:cam.left,right:cam.right,top:cam.top,bottom:cam.bottom,near:cam.near,far:cam.far});vc.updateProjectionMatrix();vc.updateMatrixWorld();
+  tm.copy(BIAS).multiply(vc.projectionMatrix).multiply(vc.matrixWorldInverse);
+  const vis=m.visible;m.visible=false;MIRRORS.forEach(o=>o.visible=false);PL.set(new T3.Vector3(0,1,0),-hy-.005);
+  const oRT=r.getRenderTarget(),oCP=r.clippingPlanes,oSh=r.shadowMap.autoUpdate,oCl=r.getClearColor(new T3.Color()),oA=r.getClearAlpha();
+  r.shadowMap.autoUpdate=false;r.clippingPlanes=[PL];SPMATS.forEach(q=>q.side=T3.DoubleSide);OUTM.visible=false;r.setRenderTarget(M.rt);r.setClearColor(oCl,1);r.clear();try{r.render(sc,vc)}catch(e){}
+  SPMATS.forEach(q=>q.side=T3.FrontSide);OUTM.visible=true;r.setRenderTarget(oRT);r.clippingPlanes=oCP;r.shadowMap.autoUpdate=oSh;r.setClearColor(oCl,oA);MIRRORS.forEach(o=>o.visible=o.userData.want);m.visible=vis;M.busy=0};
+ m.userData.want=true;MIRRORS.push(m);return m}
+let POND=null,WETR=null;
+function gfxRefl(){const res=GFX.on.refl>=2?1024:512;
+ if(GFX.on.refl&&LOC.mancing&&!POND){const pd=LOC.mancing.pond;POND=makeMirror(8.2,8.2,res,{col:'#2f7fb4',mix:.55,dist:.012,rep:1.5,every:2});POND.geometry=new T3.CircleGeometry(4.1,40);POND.position.set(pd.position.x,pd.position.y+.035,pd.position.z);pd.parent.add(POND)}
+ if(POND){POND.userData.want=POND.visible=!!GFX.on.refl}
+ if(GFX.on.refl>=2&&!WETR){WETR=makeMirror(64,3.8,res,{col:'#3c4047',mix:.75,dist:.006,rep:8,op:0,mask:PBR&&PBR.puddle,every:3});WETR.position.set(0,.022,6.6);scene.add(WETR)}
+ if(WETR)WETR.userData.want=WETR.visible=GFX.on.refl>=2}
+
+/* ---------- 1. Instancing prosedural: rumput, bunga, batu, percikan hujan ---------- */
+const INST={g:null};
+function grassGeo(){const P=[],C=[];for(let b=0;b<6;b++){const a=b/6*Math.PI*2+Math.random()*.5,r=.06+Math.random()*.05,h=.22+Math.random()*.2,bx=Math.cos(a)*r,bz=Math.sin(a)*r,lx=Math.cos(a)*.045,lz=Math.sin(a)*.045,lean=.06+Math.random()*.06;
+  P.push(bx-lz,0,bz+lx, bx+lz,0,bz-lx, bx+Math.cos(a)*lean,h,bz+Math.sin(a)*lean);C.push(.18,.38,.14, .2,.4,.15, .55,.78,.32)}
+ const g=new T3.BufferGeometry();g.setAttribute('position',new T3.Float32BufferAttribute(P,3));g.setAttribute('color',new T3.Float32BufferAttribute(C,3));g.computeVertexNormals();return g}
+const WIND={value:0};
+function windMat(m){m.onBeforeCompile=sh=>{sh.uniforms.uWind=WIND;sh.vertexShader='uniform float uWind;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n#ifdef USE_INSTANCING\nvec4 ip=instanceMatrix[3];float sw=sin(uWind*1.7+ip.x*.6+ip.z*.43)*.5+sin(uWind*3.1+ip.x*1.3)*.25;transformed.x+=sw*position.y*.45;transformed.z+=sw*position.y*.25;\n#endif')};return m}
+function freeSpot(x,z){const R=[[-140,140,4.3,8.9],[11.4,14.6,-27.4,4.7],[-36.6,-33.4,-27.4,4.7],[58.4,61.6,-27.4,4.7],[-36.6,61.6,-11.1,-7.9],[-36.6,61.6,-27.6,-24.4],[-70,22,-3.5,8.9],[-30,30,7.9,19.2]];for(const r of R)if(x>r[0]&&x<r[1]&&z>r[2]&&z<r[3])return false;
+ for(const k in SITE){const p=SITE[k];if(Math.abs(x-p[0])<8.5&&Math.abs(z-p[1])<6.5)return false}if(Math.abs(x-WX)<6&&Math.abs(z-WZ)<5)return false;if(Math.abs(x-BADX)<5.5&&Math.abs(z)<5)return false;return true}
+function gfxInstancing(){if(INST.g){scene.remove(INST.g);INST.g=null}if(!GFX.on.inst)return;const G=new T3.Group();INST.g=G;scene.add(G);const dens=GFX.on.inst>=2?1.8:1,_m=new T3.Matrix4(),_q=new T3.Quaternion(),_s=new T3.Vector3(),_p=new T3.Vector3(),_e=new T3.Euler();
+ let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646};
+ const spots=[];let tries=0;const want=Math.round((MOB?1400:2600)*dens);
+ while(spots.length<want&&tries<want*12){tries++;const x=-62+rnd()*126,z=-48+rnd()*76;if(!freeSpot(x,z))continue;const nb=1+Math.floor(rnd()*4);for(let j=0;j<nb&&spots.length<want;j++){const xx=x+(rnd()-.5)*1.4,zz=z+(rnd()-.5)*1.4;if(freeSpot(xx,zz))spots.push([xx,zz])}}
+ const gm=windMat(new T3.MeshStandardMaterial({vertexColors:true,side:T3.DoubleSide,roughness:.9}));const grass=new T3.InstancedMesh(grassGeo(),gm,spots.length);
+ spots.forEach(([x,z],i)=>{_e.set(0,rnd()*6.3,0);_q.setFromEuler(_e);const s=.7+rnd()*.8;_s.set(s,s*(.8+rnd()*.5),s);_m.compose(_p.set(x,0,z),_q,_s);grass.setMatrixAt(i,_m)});grass.receiveShadow=true;G.add(grass);
+ const nf=Math.round(spots.length*.16),fl=new T3.InstancedMesh(new T3.IcosahedronGeometry(.07,0),new T3.MeshStandardMaterial({roughness:.6,emissive:'#221100',emissiveIntensity:.25}),nf),FC=['#ffd84a','#ff7ab0','#ffffff','#b48cff','#ff6a3d'];
+ for(let i=0;i<nf;i++){const [x,z]=spots[Math.floor(rnd()*spots.length)];_m.compose(_p.set(x+(rnd()-.5)*.3,.2+rnd()*.12,z+(rnd()-.5)*.3),_q.identity(),_s.set(1,.7,1));fl.setMatrixAt(i,_m);fl.setColorAt(i,new T3.Color(FC[Math.floor(rnd()*FC.length)]))}G.add(fl);
+ const nr=Math.round(spots.length*.1),rk=new T3.InstancedMesh(new T3.DodecahedronGeometry(.11,0),new T3.MeshStandardMaterial({color:'#8d8678',roughness:1}),nr);
+ for(let i=0;i<nr;i++){const [x,z]=spots[Math.floor(rnd()*spots.length)];_e.set(rnd()*3,rnd()*3,rnd()*3);_q.setFromEuler(_e);const s=.5+rnd()*1.3;_m.compose(_p.set(x+(rnd()-.5)*.8,.03,z+(rnd()-.5)*.8),_q,_s.set(s,s*.6,s));rk.setMatrixAt(i,_m)}rk.castShadow=true;G.add(rk);
+ /* percikan hujan */
+ const NS=MOB?60:140,sm=new T3.MeshBasicMaterial({color:'#dfeaff',transparent:true,opacity:.55,depthWrite:false}),sp=new T3.InstancedMesh(new T3.RingGeometry(.05,.075,14).rotateX(-Math.PI/2),sm,NS);sp.frustumCulled=false;sp.userData.st=[...Array(NS)].map(()=>({x:0,z:0,a:9}));INST.splash=sp;G.add(sp)}
+function instUpdate(t,dt){WIND.value=t*(1+RV*2);const sp=INST.splash;if(!sp)return;const _m=new T3.Matrix4(),q=new T3.Quaternion();sp.visible=RV>.08;if(!sp.visible)return;
+ sp.userData.st.forEach((o,i)=>{o.a+=dt*2.6;if(o.a>1){if(Math.random()<RV*.9){o.x=camOff+(Math.random()-.5)*VB[0]*ZM*2.6;o.z=camZ+(Math.random()-.5)*VB[1]*ZM*3.2;o.a=0}else o.a=1.01}const s=o.a<=1?.4+o.a*2.2:0;_m.compose(new T3.Vector3(o.x,.03,o.z),q,new T3.Vector3(s,1,s));sp.setMatrixAt(i,_m)});
+ sp.material.opacity=.5*Math.min(1,RV*1.5);sp.instanceMatrix.needsUpdate=true}
+
+/* ---------- 5. Cahaya volumetrik: kerucut lampu jalan, sorot lampu kendaraan, debu ---------- */
+const VOL={};
+function lampPositions(){const L=[];BB.forEach(m=>{const s=m.userData.sp;if(!s||!/^lampu$/.test(s.k)||!m.parent)return;const p=s.lp.clone();m.parent.localToWorld(p);L.push(new T3.Vector3(p.x,m.scale.y*.92,p.z))});return L}
+function gfxVolumetric(){if(VOL.g){scene.remove(VOL.g);VOL.g=null}if(!GFX.on.vol)return;const G=new T3.Group();VOL.g=G;scene.add(G);const L=lampPositions();VOL.n=L.length;
+ const cone=new T3.CylinderGeometry(.12,1.55,1,28,1,true);cone.translate(0,-.5,0);
+ VOL.cm=new T3.ShaderMaterial({transparent:true,depthWrite:false,blending:T3.AdditiveBlending,side:T3.DoubleSide,uniforms:{op:{value:0},time:{value:0},col:{value:new T3.Color('#ffd58a')}},
+  vertexShader:`varying float vY;varying vec3 vN,vV;varying vec3 vW;void main(){vY=-position.y;vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix*instanceMatrix)*normal);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader:`uniform float op,time;uniform vec3 col;varying float vY;varying vec3 vN,vV,vW;float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
+   void main(){float edge=pow(1.-abs(dot(normalize(vN),normalize(vV))),1.6);float fall=pow(1.-vY,1.4)*smoothstep(0.,.08,vY);float dust=.75+.25*sin(vW.y*9.+time*1.3+vW.x*3.)*sin(vW.z*7.-time);
+    gl_FragColor=vec4(col*(1.-edge*.7)*fall*dust*op*.42,1.);}`});
+ const ci=new T3.InstancedMesh(cone,VOL.cm,Math.max(1,L.length)),_m=new T3.Matrix4();L.forEach((p,i)=>{_m.compose(p,new T3.Quaternion(),new T3.Vector3(1,p.y,1));ci.setMatrixAt(i,_m)});ci.frustumCulled=false;G.add(ci);
+ /* lingkar cahaya di aspal */
+ const pool=new T3.CircleGeometry(1.7,28).rotateX(-Math.PI/2),pt=tex(64,64,(g,w,h)=>{const gr=g.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);gr.addColorStop(0,'rgba(255,220,150,1)');gr.addColorStop(1,'rgba(255,220,150,0)');g.fillStyle=gr;g.fillRect(0,0,w,h)});
+ VOL.pm=new T3.MeshBasicMaterial({map:pt,transparent:true,depthWrite:false,blending:T3.AdditiveBlending,opacity:0});const pi=new T3.InstancedMesh(pool,VOL.pm,Math.max(1,L.length));L.forEach((p,i)=>{_m.makeTranslation(p.x,.03,p.z);pi.setMatrixAt(i,_m)});pi.frustumCulled=false;G.add(pi);
+ /* titik pijar (memicu bloom) */
+ const gp=new T3.BufferGeometry().setFromPoints(L.map(p=>p.clone().setY(p.y+.08)));VOL.glow=new T3.PointsMaterial({size:MOB?26:38,sizeAttenuation:false,map:tex(64,64,(g,w,h)=>{const gr=g.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);gr.addColorStop(0,'rgba(255,250,230,1)');gr.addColorStop(.25,'rgba(255,214,140,.85)');gr.addColorStop(1,'rgba(255,190,90,0)');g.fillStyle=gr;g.fillRect(0,0,w,h)}),transparent:true,depthWrite:false,blending:T3.AdditiveBlending,opacity:0});
+ const pts=new T3.Points(gp,VOL.glow);pts.frustumCulled=false;G.add(pts);
+ VOL.beamM=new T3.MeshBasicMaterial({map:tex(128,64,(g,w,h)=>{const gr=g.createLinearGradient(0,0,w,0);gr.addColorStop(0,'rgba(255,245,210,.95)');gr.addColorStop(1,'rgba(255,245,210,0)');g.fillStyle=gr;g.beginPath();g.moveTo(0,h*.42);g.lineTo(w,0);g.lineTo(w,h);g.lineTo(0,h*.58);g.fill()}),transparent:true,depthWrite:false,blending:T3.AdditiveBlending,opacity:0});
+ VOL.beamG=new T3.PlaneGeometry(5,2.4).rotateX(-Math.PI/2);VOL.beamG.translate(2.5,0,0)}
+function volUpdate(t,night,dl){if(!VOL.g)return;const k=night&&!S.blk?1:0;VOL.lvl=(VOL.lvl||0)+(k-(VOL.lvl||0))*.05;const f=VOL.lvl*(1+RV*.8);
+ VOL.cm.uniforms.op.value=f;VOL.cm.uniforms.time.value=t;VOL.pm.opacity=.42*VOL.lvl;VOL.glow.opacity=VOL.lvl;
+ TRF.forEach(v=>{if(!v.beam){v.beam=new T3.Mesh(VOL.beamG,VOL.beamM);v.beam.position.y=.04;v.g.add(v.beam)}v.beam.position.x=v.dir*(v.len*.45);v.beam.position.z=0;v.beam.rotation.y=v.dir>0?0:Math.PI});VOL.beamM.opacity=.55*VOL.lvl}
+
+/* ---------- 4,6,8. Post-processing: bloom, color grading, tilt-shift DoF ---------- */
+const GradeShader={uniforms:{tDiffuse:{value:null},sat:{value:1.1},con:{value:1.06},bri:{value:1},tint:{value:new T3.Vector3(1,1,1)},lift:{value:new T3.Vector3(0,0,0)},vig:{value:.35},grain:{value:0},time:{value:0},rays:{value:0},rayC:{value:new T3.Vector3(1,.8,.5)},letter:{value:0},asp:{value:1}},
+ vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform sampler2D tDiffuse;uniform float sat,con,bri,vig,grain,time,rays,letter,asp;uniform vec3 tint,lift,rayC;varying vec2 vUv;
+  float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+  void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;
+   if(rays>0.){vec2 d=vUv-vec2(-.15,1.2);d.x*=asp;float a=atan(d.y,d.x),r=length(d);float n=(sin(a*38.+time*.15)*.5+.5)*(sin(a*91.-time*.11)*.5+.5);c+=rayC*rays*n*smoothstep(1.9,.3,r)*.42;}
+   c=c+lift*(1.-c);float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,sat);c=(c-.5)*con+.5;c*=tint*bri;
+   vec2 q=vUv-.5;q.x*=asp*.8;c*=mix(1.,smoothstep(.95,.2,length(q)),vig);
+   if(grain>0.)c+=(rnd(vUv*vec2(1171.,1213.)+fract(time))-.5)*grain;
+   if(vUv.y<letter||vUv.y>1.-letter)c=vec3(0.);gl_FragColor=vec4(clamp(c,0.,1.),1.);}`};
+const POST={};
+function gfxPost(){POST.on=GFX.on.bloom||GFX.on.grade||GFX.on.dof;if(!POST.on){POST.comp=null;return}
+ const w=innerWidth,h=innerHeight,pr=renderer.getPixelRatio();let rt;
+ if(renderer.capabilities.isWebGL2&&!MOB&&T3.WebGLMultisampleRenderTarget){rt=new T3.WebGLMultisampleRenderTarget(w*pr,h*pr,{format:T3.RGBAFormat});rt.samples=4}
+ const C=new THREE.EffectComposer(renderer,rt);C.setPixelRatio(pr);C.setSize(w,h);C.addPass(new THREE.RenderPass(scene,cam));
+ POST.bloom=null;if(GFX.on.bloom){const s=GFX.on.bloom>=2?1:.5;POST.bloom=new THREE.UnrealBloomPass(new T3.Vector2(w*s,h*s),.4,.55,.8);C.addPass(POST.bloom)}
+ POST.th=POST.tv=null;if(GFX.on.dof){POST.th=new THREE.ShaderPass(THREE.HorizontalTiltShiftShader);POST.tv=new THREE.ShaderPass(THREE.VerticalTiltShiftShader);C.addPass(POST.th);C.addPass(POST.tv)}
+ POST.gr=new THREE.ShaderPass(GradeShader);C.addPass(POST.gr);POST.comp=C}
+function gfxResize(){if(POST.comp){POST.comp.setPixelRatio(renderer.getPixelRatio());POST.comp.setSize(innerWidth,innerHeight)}}
+const GRADE={dawn:{t:[1.06,.97,.95],l:[.03,.01,.03],s:1.08,c:1.05,b:1.02},day:{t:[1.02,1.01,.97],l:[0,0,0],s:1.16,c:1.08,b:1.03},gold:{t:[1.12,.98,.84],l:[.04,.015,0],s:1.12,c:1.07,b:1.03},
+ night:{t:[.86,.95,1.14],l:[0,.012,.03],s:.9,c:1.12,b:1.08},rain:{t:[.93,.98,1.04],l:[.02,.02,.03],s:.78,c:1.02,b:1}};
+function lerpG(a,b,k){return{t:a.t.map((x,i)=>x+(b.t[i]-x)*k),l:a.l.map((x,i)=>x+(b.l[i]-x)*k),s:a.s+(b.s-a.s)*k,c:a.c+(b.c-a.c)*k,b:a.b+(b.b-a.b)*k}}
+function gfxRender(t,dt,h,dl,dusk,night){GFX.t=t;instUpdate(t,dt);volUpdate(t,night,dl);
+ MIRRORS.forEach(m=>{const U=m.material.uniforms;U.time.value=t;if(!m.userData.c0)m.userData.c0=U.col.value.clone();U.col.value.copy(m.userData.c0).multiplyScalar(.22+.78*dl)});if(WETR){WETR.position.x=camOff;WETR.material.uniforms.op.value=Math.min(.9,RV*1.1);WETR.visible=WETR.userData.want&&RV>.05}
+ if(GFX.on.pbr&&PBR){const wet=RV;ROADM.roughness=1-.55*wet;ROADM.color.setScalar(1-.25*wet);ROADM.normalScale.setScalar(.9-.5*wet)}
+ camAngleUpdate(dt);
+ if(!POST.comp){renderer.render(scene,cam);return}
+ const U=POST.gr.uniforms;if(GFX.on.grade){let g=night?GRADE.night:h<8?lerpG(GRADE.night,GRADE.dawn,Math.min(1,dl*2)):GRADE.day;if(dusk>0)g=lerpG(g,GRADE.gold,dusk);if(h<8&&dl>.5)g=lerpG(GRADE.dawn,GRADE.day,(dl-.5)*2);g=lerpG(g,GRADE.rain,RV*.8);
+  U.tint.value.set(...g.t);U.lift.value.set(...g.l);U.sat.value=g.s;U.con.value=g.c;U.bri.value=g.b;U.vig.value=GFX.cam===1?.55:.32;U.grain.value=GFX.on.bloom>=2?.035:0;
+  U.rays.value=(GFX.on.vol?1:0)*Math.max(dusk*.9,h>=6&&h<8.5?Math.sin((h-6)/2.5*Math.PI)*.7:0)*(1-RV);U.rayC.value.set(1,.78,.48)}
+ else{U.tint.value.set(1,1,1);U.lift.value.set(0,0,0);U.sat.value=1;U.con.value=1;U.bri.value=1;U.vig.value=0;U.grain.value=0;U.rays.value=0}
+ U.time.value=t;U.asp.value=innerWidth/innerHeight;U.letter.value+=((GFX.cam===1?.085:0)-U.letter.value)*Math.min(1,dt*4);
+ if(POST.bloom){const k=night?1:0;POST.bloom.strength=.18+.62*k+RV*.08;POST.bloom.threshold=.86-.3*k;POST.bloom.radius=.5+.25*k}
+ if(POST.th){const amt=(GFX.cam===1?5.5:2.6)*(1.2-Math.min(1,ZM*.6))*(AKT||ROOM?.5:1),r=GFX.cam===2?.5:.52;POST.th.uniforms.h.value=amt/innerWidth;POST.th.uniforms.r.value=r;POST.tv.uniforms.v.value=amt/innerHeight;POST.tv.uniforms.r.value=r}
+ POST.comp.render(dt)}
+
+/* ---------- 7. Sudut kamera ---------- */
+const CAMS=[{n:'Isometrik',p:.5236},{n:'Sinematik',p:.36},{n:'Atas',p:.82}];let PITT=CAMS[GFX.cam].p;
+function camAngleUpdate(dt){PITT=CAMS[GFX.cam].p;if(Math.abs(PIT-PITT)>.0005){PIT+=(PITT-PIT)*Math.min(1,dt*3);applyCam()}
+ if(GFX.cam===1&&!camGoal&&!pd&&!JC.on&&!AKT&&!ROOM){const g=J.c.g;if(g.visible){camOff+=(g.position.x-camOff)*dt*.35;camZ+=(Math.max(-36,Math.min(13,g.position.z))-camZ)*dt*.35;applyCam()}}}
+
+/* ---------- Panel pengaturan grafis ---------- */
+function gfxApply(){gfxPBR();gfxInstancing();gfxVolumetric();gfxRefl();gfxPost();gfxSave()}
+function gfxSheet(){const E=[['inst','1. Instancing prosedural','Rumput bergoyang, bunga, batu, percikan hujan'],['pbr','2. Tekstur PBR','Aspal, paving, tanah dengan normal & roughness map'],['refl','3. Pantulan planar','Kolam memantulkan bangunan; jalan basah saat hujan (Ultra)'],['bloom','4. Bloom cahaya','Lampu, jendela & neon berpendar'],['vol','5. Cahaya volumetrik','Kerucut lampu jalan, sorot lampu kendaraan, sinar matahari pagi/sore'],['grade','6. Color grading','Nuansa warna pagi, siang, senja, malam, hujan + vinyet'],['dof','8. Depth of field','Fokus di tengah, tepi layar blur ala miniatur']];
+ let h=`<div class="hd"><h2>🎨 Grafis</h2>${X}</div><p class="sub">Makin tinggi makin cantik, tapi HP makin berat & panas. Saran: HP = Sedang, laptop/PC = Tinggi atau Ultra.</p><h3>Kualitas</h3><div class="btns" style="flex-wrap:wrap">${GQN.map((n,i)=>`<button class="btn ${GFX.q===i?'':'alt'}" data-a="gq" data-i="${i}">${n}</button>`).join('')}</div>
+ <h3>7. Sudut kamera</h3><div class="btns" style="flex-wrap:wrap">${CAMS.map((c,i)=>`<button class="btn ${GFX.cam===i?'':'alt'}" data-a="gcam" data-i="${i}">${['📐','🎬','🛰️'][i]} ${c.n}</button>`).join('')}</div><p class="sub">Sinematik: sudut rendah, layar lebar, kamera pelan mengikuti juragan.</p><h3>Efek</h3>`;
+ h+=E.map(([k,n,d])=>`<div class="row"><div><b>${n}</b><span>${d}</span></div><button class="btn ${GFX.on[k]?'':'alt'}" data-a="gtog" data-k="${k}">${GFX.on[k]?(GFX.on[k]>=2?'ULTRA':'NYALA'):'MATI'}</button></div>`).join('');
+ $('#card').innerHTML=h}
+Object.assign(A,{gfx(){open(gfxSheet)},gq(i){GFX.q=+i;GFX.on=Object.assign({},GPRE[GFX.q]);if(GFX.q>=2&&MOB)toast('Kualitas tinggi di HP bisa bikin panas & boros baterai');gfxApply();gfxSheet()},
+ gcam(i){GFX.cam=+i;gfxSave();gfxSheet();toast('Kamera: '+CAMS[GFX.cam].n)},
+ gtog(k){const mx=k==='inst'||k==='refl'||k==='bloom'?2:1;GFX.on[k]=((GFX.on[k]||0)+1)%(mx+1);if(k==='refl'&&GFX.on.refl&&!GFX.on.pbr){GFX.on.pbr=1}gfxApply();gfxSheet()}});
+function gfxInit(){gfxApply();addEventListener('resize',gfxResize);
+ const z=document.getElementById('zoom');if(z&&!document.getElementById('gfxB')){const b=document.createElement('button');b.id='gfxB';b.setAttribute('aria-label','Grafis');b.style.fontSize='19px';b.textContent='🎨';b.onclick=()=>A.gfx();z.appendChild(b)}}
+
 let lastAzan='';
 function locUpdate(t,dt,h,night){const near=x=>Math.abs(x-camOff)<24;
  const P=LOC.pasar,pn=nearK('pasar'),open=h>=5&&h<17;P.g.visible=pn;P.sell.forEach((c,k)=>{c.g.visible=pn&&open;if(c.g.visible)pose(c,Math.sin(t*.7+k)>.3?'point':'stand',t+k)});
@@ -1956,7 +3270,7 @@ const pw=PAYW.find(p=>p.i===i);if(pw){const ag=t-pw.t0;if(ag>9){PAYW.splice(PAYW
   place(ov('v','<span>Cari kontrakan?</span>','say'),vChar.g.position.x,1.75,vChar.g.position.z).dataset.pros=1}
  else{if(vChar){scene.remove(vChar.g);vChar=null}ovHide('v')}
  for(const b in MCKO){const M=MCKO[b];M.drops.forEach((d,s)=>{d.visible=!!M.occ[s];if(d.visible)d.children.forEach((q,j)=>{q.position.y=1.85-((t*1.6+j*.13)%1)*1.0})})}
- secUpdate(t,dt,h,night);bizUpdate(t,h);evUpdate(t,dt);kuliUpdate(t);aktUpdate(t,dt,h);bolaUpdate(t,dt,h);rdlUpdate(t,dt);kelMarks();folUpdate(dt);{const hideV=!!ROOM;TRF.forEach(v=>v.g.visible=!hideV);if(DV&&DV.g)DV.g.visible=!hideV||DV.g.visible&&false}dmgUpdate(t,IN);if(ROOM)roomBar();baksoUpdate(t,dt,h);trafficUpdate(t,dt,h);petsUpdate(t,dt,h);warUpdate(t,dt,h,night);locUpdate(t,dt,h,night);jUpdate(t,dt,h);talkUpdate(t);lightPool();const _pv=ROOM?povPre():aktPre();bbUpdate();if(_pv)renderer.setClearColor(ROOM?'#2a2018':AKT.bg);renderer.render(scene,cam);povPost(_pv)}
+ secUpdate(t,dt,h,night);bizUpdate(t,h);evUpdate(t,dt);kuliUpdate(t);aktUpdate(t,dt,h);bolaUpdate(t,dt,h);rdlUpdate(t,dt);kelMarks();folUpdate(dt);{const hideV=!!ROOM;TRF.forEach(v=>v.g.visible=!hideV);if(DV&&DV.g)DV.g.visible=!hideV||DV.g.visible&&false}dmgUpdate(t,IN);if(ROOM)roomBar();baksoUpdate(t,dt,h);trafficUpdate(t,dt,h);petsUpdate(t,dt,h);warUpdate(t,dt,h,night);locUpdate(t,dt,h,night);jUpdate(t,dt,h);talkUpdate(t);lightPool();const _pv=ROOM?povPre():aktPre();bbUpdate();if(_pv)renderer.setClearColor(ROOM?'#2a2018':AKT.bg);gfxRender(t,dt,h,dl,dusk,night);povPost(_pv)}
 function lightPool(){const c=[];rooms.forEach((R,i)=>{if(R.pl.intensity>0)c.push([R.pl,doorX(i),HT-.55,.3])});[kan.pl,war.pl,streetLight].forEach(l=>{if(l.intensity>0)c.push([l,l.position.x,l.position.y,l.position.z])});
  c.sort((a,b)=>Math.abs(a[1]-camOff)-Math.abs(b[1]-camOff));LPOOL.forEach((L,k)=>{const e=c[k];if(e){L.position.set(e[1],e[2],e[3]);L.intensity=e[0].intensity;L.color.copy(e[0].color);L.distance=e[0].distance}else L.intensity=0})}
 function resize(){const w=innerWidth,h=innerHeight,a=w/h,W=a<1?11:16,H=8.6;$('#rot').hidden=a>=1;let hw,hh;if(a>W/H){hh=H/2;hw=hh*a}else{hw=W/2;hh=hw/a}
@@ -1976,7 +3290,7 @@ function render(){ensureWar();ensureWorld();ensureDaily();achCheck();moneyPop();
  $('#stars').innerHTML='★'.repeat(r)+'<i>'+'★'.repeat(5-r)+'</i>'+((S.jab||0)?'<div style="font:800 10px system-ui;color:#f6c445;margin-top:1px;white-space:nowrap">'+JAB[S.jab].ic+' '+JAB[S.jab].n+'</div>':'');$('#en').style.width=S.en+'%';$('#enTxt').textContent='Energi '+S.en+'%';
  $('#lvl').textContent=S.lvl;const g=LV[S.lvl];$('#tasks').textContent=g?Object.keys(g).filter(k=>S.cnt[k]>=g[k]).length+'/4 tugas':'Level maks';
  $('#money').textContent=fmt(S.money);$('#viewTxt').textContent=S.view!=='out'?'Lihat luar':'Lihat dalam'}
-__diag('simpanan');S=load()||fresh();__diag('warung');ensureWar();ensureWorld();resize();applyCam();if(!S.panHint){S.panHint=1;setTimeout(()=>toast('Geser layar ke kanan untuk melihat lahan warung'),5000)}render();$('#load').remove();__diag('lokasi');[buildLocations,spriteLocations,placeSites,buildRoads,buildSeberang,buildPublic,buildBola,buildCity].forEach(f=>{try{f()}catch(e){frameErr(e)}});__diag('main');requestAnimationFrame(frame);ensureDaily();misiDot();$('#dlg').addEventListener('click',dTap);const startFlow=()=>{if(!S.nick)onboarding();else welcomeBack()};if(window.__introOn){paused=true;addEventListener('introdone',()=>{paused=false;startFlow()})}else startFlow();
+__diag('simpanan');S=load()||fresh();__diag('warung');ensureWar();ensureWorld();resize();applyCam();if(!S.panHint){S.panHint=1;setTimeout(()=>toast('Geser layar ke kanan untuk melihat lahan warung'),5000)}render();$('#load').remove();__diag('lokasi');[buildLocations,spriteLocations,placeSites,buildRoads,buildSeberang,buildPublic,buildBola,buildCity,gfxInit].forEach(f=>{try{f()}catch(e){frameErr(e)}});__diag('main');requestAnimationFrame(frame);ensureDaily();misiDot();$('#dlg').addEventListener('click',dTap);const startFlow=()=>{if(!S.nick)onboarding();else welcomeBack()};if(window.__introOn){paused=true;addEventListener('introdone',()=>{paused=false;startFlow()})}else startFlow();
 
 }
 </script>
