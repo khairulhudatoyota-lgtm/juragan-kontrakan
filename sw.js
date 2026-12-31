@@ -3,7 +3,7 @@
    - HTML & manifest: network-first (update cepat), cadangan dari cache saat offline.
    - three.min.js, ikon, model GLB & tekstur: cache-first (hemat kuota).
    - Cache versi lama dihapus saat aktivasi. */
-const VER = 'juragan-v47';
+const VER = 'juragan-v48';
 const CORE = ['./', 'index.html', 'three.min.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 const OPTIONAL = ['assets/asset-manifest.json'];
 

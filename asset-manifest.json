@@ -1,0 +1,172 @@
+{
+ "version": 1,
+ "_cara_pakai": "Upload file .glb ke folder assets/models/ lalu ubah enabled menjadi true. Model yang belum diupload/gagal dimuat otomatis memakai grafis bawaan game. kind=tier mengganti bangunan kontrakan tier 3-6; kind=sprite mengganti sprite (key = nama sprite, match = regex nama sprite). fit=[lebar,dalam] meter game, h=tinggi, len=panjang, stretch=true untuk menyesuaikan tapak penuh, face=move untuk menghadap arah jalan, anim=nama klip animasi.",
+ "models": {
+  "car_mpv": {
+   "kind": "sprite",
+   "len": 3.5,
+   "face": "move",
+   "car": true,
+   "rotY": 0,
+   "front": 1,
+   "enabled": true,
+   "src": "KayKit City Builder Bits (CC0) - github.com/KayKit-Game-Assets",
+   "match": "^r?mpv$",
+   "url": "assets/models/car_stationwagon.glb"
+  },
+  "car_sedan": {
+   "kind": "sprite",
+   "len": 3.5,
+   "face": "move",
+   "car": true,
+   "rotY": 0,
+   "front": 1,
+   "enabled": true,
+   "src": "KayKit City Builder Bits (CC0) - github.com/KayKit-Game-Assets",
+   "match": "^r?sedan$",
+   "url": "assets/models/car_sedan.glb"
+  },
+  "car_lcgc": {
+   "kind": "sprite",
+   "len": 3.5,
+   "face": "move",
+   "car": true,
+   "rotY": 0,
+   "front": 1,
+   "enabled": true,
+   "src": "KayKit City Builder Bits (CC0) - github.com/KayKit-Game-Assets",
+   "key": "rsuv",
+   "url": "assets/models/car_hatchback.glb"
+  },
+  "car_polisi": {
+   "kind": "sprite",
+   "len": 3.5,
+   "face": "move",
+   "car": true,
+   "rotY": 0,
+   "front": 1,
+   "enabled": true,
+   "src": "KayKit City Builder Bits (CC0) - github.com/KayKit-Game-Assets",
+   "match": "^(polisi_mobil|rpolisi)$",
+   "url": "assets/models/car_police.glb"
+  },
+  "car_taksi": {
+   "kind": "sprite",
+   "len": 3.5,
+   "face": "move",
+   "car": true,
+   "rotY": 0,
+   "front": 1,
+   "enabled": true,
+   "src": "KayKit City Builder Bits (CC0) - github.com/KayKit-Game-Assets",
+   "key": "rsport",
+   "url": "assets/models/car_taxi.glb"
+  },
+  "tier_3": {
+   "kind": "tier",
+   "tier": 3,
+   "url": "assets/models/kos_2lantai.glb",
+   "fit": [
+    12.9,
+    3.9
+   ],
+   "stretch": true,
+   "rotY": 0,
+   "enabled": false,
+   "src": "Kenney City Kit Suburban (CC0) - building-type-*.glb"
+  },
+  "tier_4": {
+   "kind": "tier",
+   "tier": 4,
+   "url": "assets/models/kos_eksklusif.glb",
+   "fit": [
+    12.9,
+    3.9
+   ],
+   "stretch": true,
+   "rotY": 0,
+   "enabled": false,
+   "src": "Kenney City Kit Suburban / Commercial (CC0)"
+  },
+  "tier_5": {
+   "kind": "tier",
+   "tier": 5,
+   "url": "assets/models/townhouse.glb",
+   "fit": [
+    12.9,
+    3.9
+   ],
+   "stretch": true,
+   "rotY": 0,
+   "enabled": false,
+   "src": "Kenney City Kit Suburban (CC0)"
+  },
+  "tier_6": {
+   "kind": "tier",
+   "tier": 6,
+   "url": "assets/models/villa.glb",
+   "fit": [
+    12.9,
+    3.9
+   ],
+   "stretch": false,
+   "rotY": 0,
+   "enabled": false,
+   "src": "Poly Pizza / Sketchfab CC-BY villa low-poly (cantumkan kredit)"
+  },
+  "palem": {
+   "kind": "sprite",
+   "key": "palem",
+   "url": "assets/models/palm.glb",
+   "h": 2.6,
+   "low": true,
+   "enabled": false,
+   "src": "Quaternius Ultimate Nature / Kenney Nature Kit (CC0)"
+  },
+  "angkot": {
+   "kind": "sprite",
+   "match": "^r?angkot$",
+   "url": "assets/models/angkot.glb",
+   "len": 3.2,
+   "face": "move",
+   "enabled": false,
+   "src": "Kenney Car Kit van.glb, warnai biru (CC0)"
+  },
+  "truk": {
+   "kind": "sprite",
+   "match": "^r?truk$",
+   "url": "assets/models/truck.glb",
+   "len": 5,
+   "face": "move",
+   "enabled": false,
+   "src": "Kenney Car Kit truck.glb (CC0)"
+  },
+  "juragan": {
+   "kind": "sprite",
+   "match": "^j(w|b|sit|sleep|knock|hammer|wave|count)$",
+   "url": "assets/models/juragan.glb",
+   "h": 1.7,
+   "face": "move",
+   "anim": {
+    "idle": "idle",
+    "walk": "walk",
+    "run": "run"
+   },
+   "enabled": false,
+   "src": "Quaternius Universal Base Characters + Universal Animation Library (CC0), atau Mixamo (gratis, akun Adobe)"
+  },
+  "warga": {
+   "kind": "sprite",
+   "match": "@char",
+   "url": "assets/models/warga.glb",
+   "h": 1.65,
+   "face": "move",
+   "anim": {
+    "idle": "idle",
+    "walk": "walk"
+   },
+   "enabled": false,
+   "src": "Quaternius Animated Characters / KayKit (CC0) — dipasang ke semua NPC selain juragan"
+  }
+ }
+}
